@@ -374,6 +374,16 @@ versions of markdown2.py this was pathologically slow:</p>
             '<head><meta charset="UTF-8"></head>\n')
     test_head_and_style_block_tags.tags = ["html", "issue331"]
 
+    def test_break_on_newline_file_var(self):
+        options = {'on_backslash': True}
+        parser = markdown2.Markdown(extras={'breaks': options}, use_file_vars=True)
+        hint = '<!-- -*- markdown-extras: break-on-newline -*- -->'
+        self.assertEqual(parser.convert(hint + '\n\na\nb'),
+                         hint + '\n\n<p>a<br />\nb</p>\n')
+        self.assertEqual(parser.convert('a\nb'), '<p>a\nb</p>\n')
+        self.assertEqual(options, {'on_backslash': True})
+    test_break_on_newline_file_var.tags = ["breaks", "extras"]
+
     def test_breaks_and_break_on_newline_together(self):
         # `break-on-newline` is an alias for the breaks extra; supplying both
         # in the common list form used to raise TypeError during setup.
