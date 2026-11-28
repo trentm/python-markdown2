@@ -3708,9 +3708,12 @@ class FencedCodeBlocks(Extra):
 
     fenced_code_block_re = re.compile(r'''
         (?:\n+|\A\n?|(?<=\n))
-        (^[ \t]*`{3,})\s{0,99}?([\w+\#.-]+)?\s{0,99}?\n  # $1 = opening fence (captured for back-referencing), $2 = optional lang
-        (.*?)                             # $3 = code block content
-        ^[ ]{0,3}\1`*[ \t]*\n           # closing fence
+        # Capture just the backticks when the opening indent is at most three spaces.
+        (?P<opening>^(?:[ ]{0,3}(?P<fence>`{3,})|[ \t]*`{3,}))
+        \s{0,99}?(?P<language>[\w+\#.-]+)?\s{0,99}?\n
+        (?P<code>.*?)
+        # Keep matching the full opener for deeply indented blocks.
+        ^[ ]{0,3}(?:(?P=opening)|(?P=fence))`*[ \t]*\n
         ''', re.M | re.X | re.S)
 
     def test(self, text: str):
@@ -3736,7 +3739,7 @@ class FencedCodeBlocks(Extra):
             leading_indent: the indentation to prefix the block with
             lexer (pygments.Lexer): the lexer to use
         '''
-        formatter_opts = self.md.extras['fenced-code-blocks'] or {}
+        formatter_opts = self.md.extras.get('fenced-code-blocks') or {}
 
         def unhash_code(codeblock):
             codeblock = self.md._unhash_html_spans(codeblock, code=True)
@@ -3777,19 +3780,20 @@ class FencedCodeBlocks(Extra):
         return ('<pre{}><code{}>'.format(pre_class, code_class), '</code></pre>')
 
     def sub(self, match: re.Match[str]) -> str:
-        lexer_name = match.group(2)
-        codeblock = match.group(3)
+        lexer_name = match.group('language')
+        codeblock = match.group('code')
         codeblock = codeblock[:-1]  # drop one trailing newline
+        opening = match.group('opening')
+        leading_indent = ' ' * (len(opening) - len(opening.lstrip()))
 
         # figure out what newlines were already surrounding the code block and preserve them in the output
-        leading_newlines = match.string[match.start(): match.regs[1][0]]
+        leading_newlines = match.string[match.start(): match.start('opening')]
         trailing_newlines = re.search(r'\n*$', match.group()).group()
 
         # Use pygments only if not using the highlightjs-lang extra
         if lexer_name and "highlightjs-lang" not in self.md.extras:
             lexer = self.md._get_pygments_lexer(lexer_name)
             if lexer:
-                leading_indent = ' ' * (len(match.group(1)) - len(match.group(1).lstrip()))
                 return (
                     leading_newlines
                     + self._code_block_with_lexer_sub(codeblock, leading_indent, lexer)
@@ -3797,7 +3801,6 @@ class FencedCodeBlocks(Extra):
                 )
 
         # Fenced code blocks need to be outdented before encoding, and then reapplied
-        leading_indent = ' ' * (len(match.group(1)) - len(match.group(1).lstrip()))
         if codeblock:
             # only run the codeblock through the outdenter if not empty
             leading_indent, codeblock = self.md._uniform_outdent(codeblock, max_outdent=leading_indent)
@@ -4466,12 +4469,17 @@ class Wavedrom(Extra):
     options: _WavedromExtraOpts
 
     def test(self, text: str):
-        match = FencedCodeBlocks.fenced_code_block_re.search(text)
-        return match is None or match.group(2) == 'wavedrom'
+        return any(
+            match.group('language') == 'wavedrom'
+            for match in FencedCodeBlocks.fenced_code_block_re.finditer(text)
+        )
 
     def sub(self, match: re.Match[str]) -> str:
+        if match.group('language') != 'wavedrom':
+            return match.group()
+
         # dedent the block for processing
-        lead_indent, waves = self.md._uniform_outdent(match.group(3))
+        lead_indent, waves = self.md._uniform_outdent(match.group('code'))
         # default tags to wrap the wavedrom block in
         open_tag, close_tag = '<script type="WaveDrom">\n', '</script>'
 
