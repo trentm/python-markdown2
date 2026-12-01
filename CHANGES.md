@@ -33,7 +33,7 @@
 - [pull #759] Fix `fenced-code-blocks` extra not recognizing code blocks whose language name contains `#` or `.`, such as `c#`, `f#` and `vb.net`
 - [pull #760] Fix `fenced-code-blocks` extra ending a code block early at a line inside it that ends with backticks, such as an indented fence in a docstring
 - [pull #768] reset _escape_table and _code_table on each convert() call
-- [pull #TBD] Fix `RecursionError` on lines with many list markers, such as `1. 2. 3. ...`, by limiting list nesting to 32 levels (#793)
+- [pull #794] Fix `RecursionError` on lines with many list markers, such as `1. 2. 3. ...`, by limiting list nesting to 32 levels (#793)
 
 
 ## python-markdown2 2.5.5
