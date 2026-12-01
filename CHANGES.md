@@ -1,5 +1,10 @@
 # python-markdown2 Changelog
 
+## python-markdown2 2.5.7 (not yet released)
+
+(nothing yet)
+
+
 ## python-markdown2 2.5.6
 
 - [pull #762] Speed up documents with many links by skipping the backslash-escape scan for text without a backslash
