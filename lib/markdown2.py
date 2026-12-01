@@ -300,6 +300,10 @@ class Markdown:
     # (see _ProcessListItems() for details):
     list_level = 0
 
+    # Lists nested deeper than this are not parsed as lists, to avoid running
+    # into the interpreter's recursion limit (see issue #793):
+    _max_list_level = 32
+
     stage: Stage
     '''Current "stage" of markdown conversion taking place'''
     order: float
@@ -1860,6 +1864,10 @@ class Markdown:
 
     @mark_stage(Stage.LISTS)
     def _do_lists(self, text: str) -> str:
+        # Don't recurse into ever deeper sub-lists (see issue #793).
+        if self.list_level >= self._max_list_level:
+            return text
+
         # Form HTML ordered (numbered) and unordered (bulleted) lists.
 
         # Iterate over each *non-overlapping* list match.
