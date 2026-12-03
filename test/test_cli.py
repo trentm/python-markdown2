@@ -60,6 +60,19 @@ class FileVarsTestCase(unittest.TestCase):
             html = output.read_text(encoding="utf-8")
         self.assertIn('<h1 id="heading">Heading</h1>', html)
 
+    def test_output_option_with_multiple_paths(self):
+        with tempfile.TemporaryDirectory() as directory:
+            paths = []
+            for name in ("first", "second"):
+                path = Path(directory) / (name + ".md")
+                path.write_text("# %s\n" % name, encoding="utf-8")
+                paths.append(path)
+            output = Path(directory) / "output.html"
+            stdout = self.run_cli(*paths, "--output", output)
+            self.assertEqual(stdout, "")
+            html = output.read_text(encoding="utf-8")
+        self.assertEqual(html, "<h1>first</h1>\n<h1>second</h1>\n")
+
     def test_file_vars_are_disabled_by_default(self):
         html = self.run_cli(text=self.source)
         self.assertIn("<h1>Heading</h1>", html)
