@@ -5063,7 +5063,7 @@ def main(argv=None):
                        "Markdown.pl")
     if not paths:
         paths = ['-']
-    for path in paths:
+    for i, path in enumerate(paths):
         if path == '-':
             text = sys.stdin.read()
         else:
@@ -5085,7 +5085,8 @@ def main(argv=None):
             use_file_vars=opts.use_file_vars,
             cli=True)
         if opts.output:
-            with open(opts.output, 'w') as f:
+            # Append after the first path so every file's HTML is kept
+            with open(opts.output, 'w' if i == 0 else 'a') as f:
                 f.write(html)
         else:
             sys.stdout.write(html)

@@ -2,7 +2,7 @@
 
 ## python-markdown2 2.5.7 (not yet released)
 
-(nothing yet)
+- [pull #795] Fix the command line `--output` option keeping only the last file's HTML when given several input files
 
 
 ## python-markdown2 2.5.6
