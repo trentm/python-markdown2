@@ -1,6 +1,11 @@
 # python-markdown2 Changelog
 
-## python-markdown2 2.5.6 (not yet released)
+## python-markdown2 2.5.7 (not yet released)
+
+- [pull #738] Fix `<` in code blocks being escaped twice in safe mode (#240)
+
+
+## python-markdown2 2.5.6
 
 - [pull #762] Speed up documents with many links by skipping the backslash-escape scan for text without a backslash
 - [pull #748] Speed up `_unescape_special_chars` by skipping text with no hashes and dropping the full-text comparison per pass (#635)
@@ -33,7 +38,7 @@
 - [pull #759] Fix `fenced-code-blocks` extra not recognizing code blocks whose language name contains `#` or `.`, such as `c#`, `f#` and `vb.net`
 - [pull #760] Fix `fenced-code-blocks` extra ending a code block early at a line inside it that ends with backticks, such as an indented fence in a docstring
 - [pull #768] reset _escape_table and _code_table on each convert() call
-- [pull #738] Fix `<` in code blocks being escaped twice in safe mode (#240)
+- [pull #788] Fix escaped bare ampersands re-escaping themselves
 
 
 ## python-markdown2 2.5.5
