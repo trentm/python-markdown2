@@ -2,7 +2,7 @@
 
 ## python-markdown2 2.5.7 (not yet released)
 
-(nothing yet)
+- [pull #738] Fix `<` in code blocks being escaped twice in safe mode (#240)
 
 
 ## python-markdown2 2.5.6
