@@ -2,7 +2,7 @@
 
 ## python-markdown2 2.5.7 (not yet released)
 
-(nothing yet)
+- [pull #796] Treat `details`, `summary`, `dialog` and `hgroup` as block-level HTML so they are no longer wrapped in `<p>` tags
 
 
 ## python-markdown2 2.5.6
