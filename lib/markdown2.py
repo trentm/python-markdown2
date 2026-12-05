@@ -914,7 +914,7 @@ class Markdown:
 
     # I broke out the html5 tags here and add them to _block_tags_a and
     # _block_tags_b.  This way html5 tags are easy to keep track of.
-    _html5tags = '|address|article|aside|canvas|figcaption|figure|footer|header|main|nav|section|video'
+    _html5tags = '|address|article|aside|canvas|details|dialog|figcaption|figure|footer|header|hgroup|main|nav|section|summary|video'
 
     _block_tags_a = 'blockquote|body|dd|del|div|dl|dt|fieldset|form|h[1-6]|head|hr|html|iframe|ins|li|math|noscript|ol|p|pre|script|style|table|tfoot|ul'
     _block_tags_a += _html5tags
