@@ -72,6 +72,12 @@ I think pip-based installation will enable this as well:
 $ markdown2 foo.md > foo.html
 ```
 
+Run it now, within your browser:
+
+[![Convert Markdown on env.now](https://env.now/badges/run-now.svg)](https://env.now/bash+python/gh/trentm/python-markdown2?entrypoint=lib/markdown2.py)
+
+Paste Markdown, then press Ctrl+D to see the generated HTML source.
+
 Use `--use-file-vars` on the CLI, or `use_file_vars=True` with `markdown()`,
 `markdown_path()` or `Markdown()`, to enable extras declared in Emacs-style
 file variables such as `<!-- -*- markdown-extras: header-ids -*- -->` at the top
