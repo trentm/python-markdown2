@@ -1,0 +1,8 @@
+{
+    "authors": [
+        {"name": "Alice  Smith", "city": "Berlin"},
+        {"name": "Bob", "city": "Paris"}
+    ],
+    "groups": [["red", "blue"]],
+    "menu": {"items": ["home", "news"]}
+}
