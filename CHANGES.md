@@ -2,7 +2,7 @@
 
 ## python-markdown2 2.5.7 (not yet released)
 
-- Fix the `metadata` extra dropping fields and list items in nested structures.
+- [pull #798] Fix the `metadata` extra dropping fields and list items in nested structures.
 
 
 ## python-markdown2 2.5.6
