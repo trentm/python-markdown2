@@ -683,8 +683,11 @@ class Markdown:
             return text
 
         def parse_structured_value(value: str) -> Union[list[Any], dict[str, Any]]:
+            # A list item can omit the leading newline of a dictionary value.
+            # Remove only this block's indentation at the start of each line.
             vs = value.lstrip()
-            vs = value.replace(v[: len(value) - len(vs)], "\n")[1:]
+            indent = value[: len(value) - len(vs)].lstrip("\n")
+            vs = vs.replace("\n" + indent, "\n")
 
             # List
             if vs.startswith("-"):
