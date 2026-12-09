@@ -1,0 +1,8 @@
+Inline code: `[a](b.md)` and `[^1]`
+
+    [c](d.md)
+    [^1]
+
+A [real link](e.md) and a footnote[^1].
+
+[^1]: The note.
