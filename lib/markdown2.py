@@ -4005,20 +4005,29 @@ class MarkdownFileLinks(LinkProcessor):
             return path.removesuffix('.md') + '.html' + url[len(path):]
         return url
 
+    def _after_link_defs(self) -> bool:
+        # Use `md.order` rather than `md.stage`: extras that render nested
+        # markdown (e.g. admonitions) leave `md.stage` at a later stage.
+        return self.md.order == Stage.LINK_DEFS + 0.5
+
     def run(self, text: str):
-        if Stage.LINKS > self.md.order > Stage.LINK_DEFS and self.options.get('link_defs', True):
+        if self._after_link_defs():
             # running just after link defs have been stripped
-            for key, url in self.md.urls.items():
-                path = re.split(r'[?#]', url, maxsplit=1)[0]
-                if path.endswith('.md'):
-                    self.md.urls[key] = self._convert_url(url)
+            if self.options.get('link_defs', True):
+                for key, url in self.md.urls.items():
+                    path = re.split(r'[?#]', url, maxsplit=1)[0]
+                    if path.endswith('.md'):
+                        self.md.urls[key] = self._convert_url(url)
+            # Code spans and code blocks haven't been hashed yet at this point, so
+            # leave inline links for the run just before the LINKS stage.
+            return text
 
         return super().run(text)
 
     def test(self, text: str):
         # Link definitions have already been removed from text at this stage.
         return super().test(text) and (
-            '.md' in text or self.md.stage == Stage.LINK_DEFS
+            '.md' in text or self._after_link_defs()
         )
 
 
