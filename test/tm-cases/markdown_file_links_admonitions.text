@@ -1,0 +1,6 @@
+.. note::
+   A note.
+
+[Go there][ref] or [here](other.md).
+
+[ref]: target.md#intro

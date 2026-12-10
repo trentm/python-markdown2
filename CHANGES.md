@@ -2,7 +2,7 @@
 
 ## python-markdown2 2.5.7 (not yet released)
 
-- Fix `markdown-file-links` extra converting links and footnote references inside code spans and indented code blocks, which also crashed `header-ids` on headers with footnotes. Header ids for headers containing `.md` links now match those of other links.
+- Fix `markdown-file-links` extra converting links and footnote references inside code spans and indented code blocks, which also crashed `header-ids` on headers with footnotes. Header ids for headers containing `.md` links now match those of other links. Reference definitions are now also converted when the `admonitions` extra is enabled.
 
 
 ## python-markdown2 2.5.6
