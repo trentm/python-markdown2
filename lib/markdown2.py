@@ -357,16 +357,6 @@ class Markdown:
         self._setup_toc()
         self._normalize_header_ids()
 
-        if 'break-on-newline' in self.extras:
-            # `break-on-newline` is an alias for the breaks extra's `on_newline`
-            # option. When both extras are given (e.g. extras=['breaks',
-            # 'break-on-newline']) `breaks` is already a key mapped to None, so
-            # setdefault would leave it None and the assignment below would
-            # raise a TypeError. Normalise to a dict before setting the option.
-            if not isinstance(self.extras.get('breaks'), dict):
-                self.extras['breaks'] = {}
-            self.extras['breaks']['on_newline'] = True
-
         if 'link-patterns' in self.extras:
             # allow link patterns via extras dict without kwarg explicitly set
             link_patterns = link_patterns or self.extras['link-patterns']
@@ -425,6 +415,12 @@ class Markdown:
                 }
 
     def _setup_extras(self):
+        if 'break-on-newline' in self.extras:
+            # A file variable applies only to this conversion. Copy the options
+            # so the alias doesn't change the defaults for the next document.
+            options = self.extras.get('breaks')
+            self.extras['breaks'] = dict(options) if isinstance(options, dict) else {}
+            self.extras['breaks']['on_newline'] = True
         self._setup_toc()
         self._normalize_header_ids()
         if "footnotes" in self.extras:
