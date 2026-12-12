@@ -3974,8 +3974,8 @@ class _MarkdownFileLinksExtraOpts(_LinkProcessorExtraOpts, total=False):
 
 class MarkdownFileLinks(LinkProcessor):
     '''
-    Replace links to `.md` files with `.html` links, preserving query strings
-    and fragments.
+    Replace links to `.md` files with `.html` links, preserving hostnames,
+    query strings and fragments.
     '''
 
     name = 'markdown-file-links'
@@ -4002,6 +4002,9 @@ class MarkdownFileLinks(LinkProcessor):
         # Split before the suffix, keeping its spelling and empty delimiters.
         path = re.split(r'[?#]', url, maxsplit=1)[0]
         if path.endswith('.md'):
+            # A URL like https://example.md has a hostname but no file path.
+            if re.fullmatch(r'(?:[a-zA-Z][a-zA-Z0-9+.-]*:)?//[^/]+', path):
+                return url
             return path.removesuffix('.md') + '.html' + url[len(path):]
         return url
 

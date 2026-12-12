@@ -2,7 +2,7 @@
 
 ## python-markdown2 2.5.7 (not yet released)
 
-(nothing yet)
+- Fix `markdown-file-links` rewriting hostnames ending in `.md` when a URL has no file path.
 
 
 ## python-markdown2 2.5.6
