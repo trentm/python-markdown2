@@ -4690,6 +4690,8 @@ class UnicodeWithAttrs(str):
 ## {{{ http://code.activestate.com/recipes/577257/ (r1)
 _slugify_strip_re = re.compile(r'[^\w\s-]')
 _slugify_hyphenate_re = re.compile(r'[-\s]+')
+# accents that NFKD splits off Latin/Greek/Cyrillic letters (folded away, as before)
+_slugify_accents_re = re.compile('[\u0300-\u036f]')
 def _slugify(value: str) -> str:
     """
     Normalizes string, converts to lowercase, removes non-alpha characters,
@@ -4699,7 +4701,15 @@ def _slugify(value: str) -> str:
     """
     import unicodedata
     value = unicodedata.normalize('NFKD', value).encode('utf-8', 'ignore').decode()
-    value = _slugify_strip_re.sub('', value).strip().lower()
+    value = _slugify_accents_re.sub('', value)
+    # keep the combining marks of other scripts (Arabic harakat, Devanagari
+    # matras, Thai vowel signs, ...): they are part of the spelling, and `\w`
+    # does not match them
+    value = ''.join(
+        c for c in value
+        if unicodedata.category(c) in ('Mn', 'Mc') or not _slugify_strip_re.match(c)
+    )
+    value = value.strip().lower()
     return _slugify_hyphenate_re.sub('-', value)
 ## end of http://code.activestate.com/recipes/577257/ }}}
 
