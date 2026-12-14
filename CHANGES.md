@@ -2,7 +2,7 @@
 
 ## python-markdown2 2.5.7 (not yet released)
 
-(nothing yet)
+- [pull #801] Fix `header-ids` extra dropping the combining marks of non-Latin scripts (Hindi, Thai, Arabic harakat).
 
 
 ## python-markdown2 2.5.6
