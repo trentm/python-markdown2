@@ -3147,6 +3147,118 @@ class _LinkProcessorExtraOpts(TypedDict, total=False):
     '''Whether to process reference links. Default: True'''
 
 
+class _BalanceIndex:
+    """Lazy linear-time index for repeated balanced-delimiter scans."""
+
+    def __init__(self, open_c: str, close_c: str) -> None:
+        self.open_c = open_c
+        self.close_c = close_c
+        self.long_calls = 0
+        self.built = False
+        self.base_len = 0
+        self.edited_end = 0
+        self.shift = 0
+        self.depth: List[int] = []
+        self.min_suffix_depth: List[int] = []
+        self.next_drop: List[int] = []
+
+    def build(self, text: str, base_offset: int) -> None:
+        base_text = text[base_offset:]
+        m = len(base_text)
+        depth = [0] * (m + 1)
+        next_drop = [m] * (m + 1)
+        stack: List[int] = []
+        d = 0
+        open_c = self.open_c
+        close_c = self.close_c
+        for idx, ch in enumerate(base_text):
+            depth[idx] = d
+            stack.append(idx)
+            if ch == open_c:
+                d += 1
+            elif ch == close_c:
+                d -= 1
+                while stack and depth[stack[-1]] > d:
+                    next_drop[stack.pop()] = idx + 1
+        depth[m] = d
+
+        min_suffix_depth = [0] * (m + 1)
+        cur_min = d
+        for idx in range(m, -1, -1):
+            if depth[idx] < cur_min:
+                cur_min = depth[idx]
+            min_suffix_depth[idx] = cur_min
+
+        self.base_len = m
+        self.edited_end = base_offset
+        self.shift = base_offset
+        self.depth = depth
+        self.min_suffix_depth = min_suffix_depth
+        self.next_drop = next_drop
+        self.built = True
+
+    def on_edit(self, end_old: int, delta: int) -> None:
+        if not self.built:
+            return
+        if end_old <= self.edited_end:
+            self.edited_end += delta
+        else:
+            self.edited_end = end_old + delta
+        self.shift += delta
+
+    def find_balanced(self, text: str, start: int, curr_pos: int) -> int:
+        text_len = len(text)
+        if start >= text_len:
+            return start
+        open_c = self.open_c
+        close_c = self.close_c
+        i = start
+        count = 1
+
+        if not self.built:
+            if self.long_calls == 0:
+                while count > 0 and i < text_len:
+                    ch = text[i]
+                    if ch == open_c:
+                        count += 1
+                    elif ch == close_c:
+                        count -= 1
+                    i += 1
+                if i - start >= 256:
+                    self.long_calls = 1
+                return i
+            limit = min(text_len, start + 256)
+            while count > 0 and i < limit:
+                ch = text[i]
+                if ch == open_c:
+                    count += 1
+                elif ch == close_c:
+                    count -= 1
+                i += 1
+            if count == 0 or i == text_len:
+                return i
+            self.build(text, curr_pos)
+
+        prefix_end = min(self.edited_end, text_len)
+        while count > 0 and i < prefix_end:
+            ch = text[i]
+            if ch == open_c:
+                count += 1
+            elif ch == close_c:
+                count -= 1
+            i += 1
+        if count == 0:
+            return i
+
+        j = i - self.shift
+        if self.min_suffix_depth[j] > self.depth[j] - count:
+            return text_len
+        next_drop = self.next_drop
+        for _ in range(count):
+            j = next_drop[j]
+        return j + self.shift
+
+
 class LinkProcessor(Extra):
     name = 'link-processor'
     order = (Stage.ITALIC_AND_BOLD,), (Stage.ESCAPE_SPECIAL,)
@@ -3155,6 +3267,9 @@ class LinkProcessor(Extra):
     def __init__(self, md: Markdown, options: Optional[dict]):
         options = options or {}
         super().__init__(md, options)
+        self._curr_pos = 0
+        self._paren_index: Optional[_BalanceIndex] = None
+        self._angle_index: Optional[_BalanceIndex] = None
 
     def parse_inline_anchor_or_image(self, text: str, _link_text: str, start_idx: int) -> Optional[Tuple[str, str, Optional[str], int]]:
         '''
@@ -3180,13 +3295,27 @@ class LinkProcessor(Extra):
         end_idx = idx
         has_anglebrackets = text[idx] == "<"
         if has_anglebrackets:
-            end_idx = self.md._find_balanced(text, end_idx+1, "<", ">")
-        end_idx = self.md._find_balanced(text, end_idx, "(", ")")
-        match = self.md._inline_link_title.search(text, idx, end_idx)
-        if not match:
+            if self._angle_index is not None:
+                end_idx = self._angle_index.find_balanced(text, end_idx + 1, self._curr_pos)
+            else:
+                end_idx = self.md._find_balanced(text, end_idx + 1, "<", ">")
+        if self._paren_index is not None:
+            end_idx = self._paren_index.find_balanced(text, end_idx, self._curr_pos)
+        else:
+            end_idx = self.md._find_balanced(text, end_idx, "(", ")")
+        close_idx = end_idx - 1
+        if close_idx >= idx and text[close_idx] == '\n':
+            close_idx -= 1
+        if close_idx < idx or text[close_idx] != ')':
             return
-        url, title = text[idx:match.start()], match.group("title")
-        if has_anglebrackets:
+        if close_idx > idx and text[close_idx - 1] in ("'", '"'):
+            match = self.md._inline_link_title.search(text, idx, end_idx)
+            if not match:
+                return
+            url, title = text[idx:match.start()], match.group("title")
+        else:
+            url, title = text[idx:close_idx], None
+        if has_anglebrackets and '>' in url:
             url = self.md._strip_anglebrackets.sub(r'\1', url)
         return text, url, title, end_idx
 
@@ -3313,167 +3442,239 @@ class LinkProcessor(Extra):
         anchor_allowed_pos = 0
 
         curr_pos = 0
+        paren_index = _BalanceIndex("(", ")")
+        angle_index = _BalanceIndex("<", ">")
+        self._paren_index = paren_index
+        self._angle_index = angle_index
 
-        while True:
-            # The next '[' is the start of:
-            # - an inline anchor:   [text](url "title")
-            # - a reference anchor: [text][id]
-            # - an inline img:      ![text](url "title")
-            # - a reference img:    ![text][id]
-            # - a footnote ref:     [^id]
-            #   (Only if 'footnotes' extra enabled)
-            # - a footnote defn:    [^id]: ...
-            #   (Only if 'footnotes' extra enabled) These have already
-            #   been stripped in _strip_footnote_definitions() so no
-            #   need to watch for them.
-            # - a link definition:  [id]: url "title"
-            #   These have already been stripped in
-            #   _strip_link_definitions() so no need to watch for them.
-            # - not markup:         [...anything else...
-            try:
-                start_idx = text.index('[', curr_pos)
-            except ValueError:
-                break
+        autolinks = (
+            [(m.start(), m.end()) for m in self.md._auto_link_re.finditer(text)]
+            if '<' in text and ':' in text
+            else []
+        )
+        autolink_idx = 0
+        autolink_edited_end = 0
+        autolink_shift = 0
+        link_body_start = 0
 
-            # Find the matching closing ']'.
-            # Markdown.pl allows *matching* brackets in link text so we
-            # will here too. Markdown.pl *doesn't* currently allow
-            # matching brackets in img alt text -- we'll differ in that
-            # regard.
-            bracket_depth = 0
-
-            for p in range(
-                start_idx + 1,
-                min(start_idx + MAX_LINK_TEXT_SENTINEL, len(text))
-            ):
-                ch = text[p]
-                if ch == ']':
-                    bracket_depth -= 1
-                    if bracket_depth < 0:
-                        break
-                elif ch == '[':
-                    bracket_depth += 1
-            else:
-                # Closing bracket not found within sentinel length.
-                # This isn't markup.
-                curr_pos = start_idx + 1
-                continue
-            link_text = text[start_idx + 1: p]
-
-            # Fix for issue 341 - Injecting XSS into link text
-            if self.md.safe_mode:
-                link_text = self.md._hash_html_spans(link_text)
-                link_text = self.md._unhash_html_spans(link_text)
-
-            # check that this link is not inside an autolink
-            if any(
-                autolink.start() < start_idx < autolink.end()
-                or autolink.start() < p < autolink.end()
-                for autolink in self.md._auto_link_re.finditer(text)
-            ):
-                curr_pos = start_idx + 1
-                continue
-
-            # Possibly a footnote ref?
-            if "footnotes" in self.md.extras and link_text.startswith("^"):
-                normed_id = re.sub(r'\W', '-', link_text[1:])
-                if normed_id in self.md.footnotes:
-                    result = (
-                        f'<sup class="footnote-ref" id="fnref-{normed_id}">'
-                        # insert special footnote marker that's easy to find and match against later
-                        f'<a href="#fn-{normed_id}">{self.md._footnote_marker}-{normed_id}</a></sup>'
-                    )
-                    text = text[:start_idx] + result + text[p+1:]
+        def record_edit(end_old: int, delta: int) -> None:
+            nonlocal autolink_edited_end, autolink_shift
+            paren_index.on_edit(end_old, delta)
+            angle_index.on_edit(end_old, delta)
+            if autolinks:
+                if end_old <= autolink_edited_end:
+                    autolink_edited_end += delta
                 else:
-                    # This id isn't defined, leave the markup alone.
-                    curr_pos = p + 1
-                continue
+                    autolink_edited_end = end_old + delta
+                autolink_shift += delta
 
-            # Now determine what this is by the remainder.
-            p += 1
+        try:
+            while True:
+                # The next '[' is the start of:
+                # - an inline anchor:   [text](url "title")
+                # - a reference anchor: [text][id]
+                # - an inline img:      ![text](url "title")
+                # - a reference img:    ![text][id]
+                # - a footnote ref:     [^id]
+                #   (Only if 'footnotes' extra enabled)
+                # - a footnote defn:    [^id]: ...
+                #   (Only if 'footnotes' extra enabled) These have already
+                #   been stripped in _strip_footnote_definitions() so no
+                #   need to watch for them.
+                # - a link definition:  [id]: url "title"
+                #   These have already been stripped in
+                #   _strip_link_definitions() so no need to watch for them.
+                # - not markup:         [...anything else...
+                try:
+                    start_idx = text.index('[', curr_pos)
+                except ValueError:
+                    break
 
-            # -- Extract the URL, title and end index from the link
+                # Find the matching closing ']'.
+                # Markdown.pl allows *matching* brackets in link text so we
+                # will here too. Markdown.pl *doesn't* currently allow
+                # matching brackets in img alt text -- we'll differ in that
+                # regard.
+                bracket_depth = 0
 
-            # inline anchor or inline img
-            if text[p:p + 1] == '(':
-                if not self.options.get('inline', True):
+                for p in range(
+                    start_idx + 1,
+                    min(start_idx + MAX_LINK_TEXT_SENTINEL, len(text))
+                ):
+                    ch = text[p]
+                    if ch == ']':
+                        bracket_depth -= 1
+                        if bracket_depth < 0:
+                            break
+                    elif ch == '[':
+                        bracket_depth += 1
+                else:
+                    # Closing bracket not found within sentinel length.
+                    # This isn't markup.
                     curr_pos = start_idx + 1
                     continue
+                link_text = text[start_idx + 1: p]
 
-                parsed = self.parse_inline_anchor_or_image(text, link_text, p)
-                if not parsed:
-                    # text isn't markup
-                    curr_pos = start_idx + 1
-                    continue
-
-                text, url, title, url_end_idx = parsed
-            # reference anchor or reference img
-            else:
-                if not self.options.get('ref', True):
-                    curr_pos = start_idx + 1
-                    continue
-
-                parsed = self.parse_ref_anchor_or_ref_image(text, link_text, p)
-                if not parsed:
-                    curr_pos = start_idx + 1
-                    continue
-
-                text, url, title, url_end_idx = parsed
-                if url is None:
-                    # This id isn't defined, leave the markup alone.
-                    # set current pos to end of link title and continue from there
-                    curr_pos = p
-                    continue
-
-            if title:
+                # Fix for issue 341 - Injecting XSS into link text
                 if self.md.safe_mode:
-                    # expose span contents for escaping - fix #691, #703
-                    title = self.md._unhash_html_spans(title, spans=True, code=True)
-                title = (
-                    _xml_escape_attr(title)
-                    .replace('*', self.md._escape_table['*'])
-                    .replace('_', self.md._escape_table['_'])
-                )
-                if self.md.safe_mode:
-                    title = self.md._hash_span(title)
-                title_str = f' title="{title}"'
-            else:
-                title_str = ''
+                    link_text = self.md._hash_html_spans(link_text)
+                    link_text = self.md._unhash_html_spans(link_text)
 
-            # -- Process the anchor/image
+                # check that this link is not inside an autolink
+                if autolinks:
+                    in_autolink = False
+                    if start_idx < autolink_edited_end:
+                        in_autolink = any(
+                            m.start() < start_idx < m.end()
+                            or m.start() < p < m.end()
+                            for m in self.md._auto_link_re.finditer(
+                                text, link_body_start, autolink_edited_end
+                            )
+                        )
+                    if not in_autolink and p > autolink_edited_end:
+                        base_cutoff = autolink_edited_end - autolink_shift
+                        while autolink_idx < len(autolinks):
+                            s, e = autolinks[autolink_idx]
+                            if s < base_cutoff or e + autolink_shift <= start_idx:
+                                autolink_idx += 1
+                            else:
+                                break
+                        k = autolink_idx
+                        while k < len(autolinks):
+                            s, e = autolinks[k]
+                            s += autolink_shift
+                            e += autolink_shift
+                            if s >= p:
+                                break
+                            if s < start_idx < e or s < p < e:
+                                in_autolink = True
+                                break
+                            k += 1
+                    if in_autolink:
+                        curr_pos = start_idx + 1
+                        continue
 
-            is_img = start_idx > 0 and text[start_idx-1] == "!"
-            if is_img:
-                if 'img' not in self.options.get('tags', ['img']):
+                # Possibly a footnote ref?
+                if "footnotes" in self.md.extras and link_text.startswith("^"):
+                    normed_id = re.sub(r'\W', '-', link_text[1:])
+                    if normed_id in self.md.footnotes:
+                        result = (
+                            f'<sup class="footnote-ref" id="fnref-{normed_id}">'
+                            # insert special footnote marker that's easy to find and match against later
+                            f'<a href="#fn-{normed_id}">{self.md._footnote_marker}-{normed_id}</a></sup>'
+                        )
+                        record_edit(p + 1, len(result) - (p + 1 - start_idx))
+                        text = text[:start_idx] + result + text[p+1:]
+                    else:
+                        # This id isn't defined, leave the markup alone.
+                        curr_pos = p + 1
+                    continue
+
+                # Now determine what this is by the remainder.
+                p += 1
+
+                # -- Extract the URL, title and end index from the link
+
+                # inline anchor or inline img
+                if text[p:p + 1] == '(':
+                    if not self.options.get('inline', True):
+                        curr_pos = start_idx + 1
+                        continue
+
+                    is_img = start_idx > 0 and text[start_idx - 1] == "!"
+                    if is_img:
+                        if 'img' not in self.options.get('tags', ['img']):
+                            curr_pos = start_idx + 1
+                            continue
+                    elif start_idx < anchor_allowed_pos or 'a' not in self.options.get('tags', ['a']):
+                        curr_pos = start_idx + 1
+                        continue
+
+                    self._curr_pos = curr_pos
+                    parsed = self.parse_inline_anchor_or_image(text, link_text, p)
+                    if not parsed:
+                        # text isn't markup
+                        curr_pos = start_idx + 1
+                        continue
+
+                    text, url, title, url_end_idx = parsed
+                # reference anchor or reference img
+                else:
+                    if not self.options.get('ref', True):
+                        curr_pos = start_idx + 1
+                        continue
+
+                    prev_len = len(text)
+                    parsed = self.parse_ref_anchor_or_ref_image(text, link_text, p)
+                    if not parsed:
+                        curr_pos = start_idx + 1
+                        continue
+
+                    text, url, title, url_end_idx = parsed
+                    if len(text) != prev_len:
+                        record_edit(p, len(text) - prev_len)
+                    if url is None:
+                        # This id isn't defined, leave the markup alone.
+                        # set current pos to end of link title and continue from there
+                        curr_pos = p
+                        continue
+
+                if title:
+                    if self.md.safe_mode:
+                        # expose span contents for escaping - fix #691, #703
+                        title = self.md._unhash_html_spans(title, spans=True, code=True)
+                    title = (
+                        _xml_escape_attr(title)
+                        .replace('*', self.md._escape_table['*'])
+                        .replace('_', self.md._escape_table['_'])
+                    )
+                    if self.md.safe_mode:
+                        title = self.md._hash_span(title)
+                    title_str = f' title="{title}"'
+                else:
+                    title_str = ''
+
+                # -- Process the anchor/image
+
+                is_img = start_idx > 0 and text[start_idx-1] == "!"
+                if is_img:
+                    if 'img' not in self.options.get('tags', ['img']):
+                        curr_pos = start_idx + 1
+                        continue
+
+                    if link_text and self.md.safe_mode:
+                        # expose span contents for escaping - fix #699, #703
+                        link_text = self.md._unhash_html_spans(link_text, spans=True, code=True)
+
+                    start_idx -= 1
+                    result, skip = self.process_image(url, title_str, link_text)
+                elif start_idx >= anchor_allowed_pos:
+                    if 'a' not in self.options.get('tags', ['a']):
+                        curr_pos = start_idx + 1
+                        continue
+
+                    result, skip = self.process_anchor(url, title_str, link_text)
+                else:
+                    # anchor not allowed here/invalid markup
                     curr_pos = start_idx + 1
                     continue
 
-                if link_text and self.md.safe_mode:
-                    # expose span contents for escaping - fix #699, #703
-                    link_text = self.md._unhash_html_spans(link_text, spans=True, code=True)
+                if "smarty-pants" in self.md.extras:
+                    result = result.replace('"', self.md._escape_table['"'])
 
-                start_idx -= 1
-                result, skip = self.process_image(url, title_str, link_text)
-            elif start_idx >= anchor_allowed_pos:
-                if 'a' not in self.options.get('tags', ['a']):
-                    curr_pos = start_idx + 1
-                    continue
-
-                result, skip = self.process_anchor(url, title_str, link_text)
-            else:
-                # anchor not allowed here/invalid markup
-                curr_pos = start_idx + 1
-                continue
-
-            if "smarty-pants" in self.md.extras:
-                result = result.replace('"', self.md._escape_table['"'])
-
-            # <img> allowed from curr_pos onwards, <a> allowed from anchor_allowed_pos onwards.
-            # this means images can exist within `<a>` tags but anchors can only come after the
-            # current anchor has been closed
-            curr_pos = start_idx + skip
-            anchor_allowed_pos = start_idx + len(result)
-            text = text[:start_idx] + result + text[url_end_idx:]
+                # <img> allowed from curr_pos onwards, <a> allowed from anchor_allowed_pos onwards.
+                # this means images can exist within `<a>` tags but anchors can only come after the
+                # current anchor has been closed
+                curr_pos = start_idx + skip
+                if not is_img:
+                    link_body_start = curr_pos
+                anchor_allowed_pos = start_idx + len(result)
+                record_edit(url_end_idx, len(result) - (url_end_idx - start_idx))
+                text = text[:start_idx] + result + text[url_end_idx:]
+        finally:
+            self._paren_index = None
+            self._angle_index = None
+            self._curr_pos = 0
 
         return text
 
