@@ -531,11 +531,6 @@ class Markdown:
         text = self._hash_html_blocks(text, raw=True)
 
         # Strip link definitions, store in hashes.
-        if "footnotes" in self.extras:
-            # Must do footnotes first because an unlucky footnote defn
-            # looks like a link defn:
-            #   [^4]: this "looks like a link defn"
-            text = self._strip_footnote_definitions(text)
         text = self._strip_link_definitions(text)
 
         text = self._run_block_gamut(text)
@@ -1233,6 +1228,11 @@ class Markdown:
 
     @mark_stage(Stage.LINK_DEFS)
     def _strip_link_definitions(self, text: str) -> str:
+        # Let fenced code blocks run before collecting either kind of
+        # definition. A footnote can also look like a link definition.
+        if "footnotes" in self.extras:
+            text = self._strip_footnote_definitions(text)
+
         # Strips link definitions from text, stores the URLs and titles in
         # hash references.
         less_than_tab = self.tab_width - 1
