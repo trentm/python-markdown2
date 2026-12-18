@@ -1,6 +1,15 @@
 # python-markdown2 Changelog
 
-## python-markdown2 2.5.6 (not yet released)
+## python-markdown2 2.5.7 (not yet released)
+
+- [pull #803] Keep footnote definitions inside fenced code blocks literal in safe mode.
+- [pull #738] Fix `<` in code blocks being escaped twice in safe mode (#240)
+- [pull #794] Fix `RecursionError` on lines with many list markers, such as `1. 2. 3. ...`, by limiting list nesting to 32 levels (#793)
+- [pull #795] Fix the command line `--output` option keeping only the last file's HTML when given several input files
+- [pull #796] Treat `details`, `summary`, `dialog` and `hgroup` as block-level HTML so they are no longer wrapped in `<p>` tags
+
+
+## python-markdown2 2.5.6
 
 - [pull #784] Speed up `_encode_amps_and_angles` by skipping its regexes for text without `&`, `<` or `>`
 - [pull #762] Speed up documents with many links by skipping the backslash-escape scan for text without a backslash
@@ -34,6 +43,7 @@
 - [pull #759] Fix `fenced-code-blocks` extra not recognizing code blocks whose language name contains `#` or `.`, such as `c#`, `f#` and `vb.net`
 - [pull #760] Fix `fenced-code-blocks` extra ending a code block early at a line inside it that ends with backticks, such as an indented fence in a docstring
 - [pull #768] reset _escape_table and _code_table on each convert() call
+- [pull #788] Fix escaped bare ampersands re-escaping themselves
 
 
 ## python-markdown2 2.5.5

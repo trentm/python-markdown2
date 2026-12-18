@@ -1,0 +1,9 @@
+See the example.[^note]
+
+[^note]: The actual footnote.
+
+```
+Example text.[^note]
+
+[^note]: The example footnote.
+```
