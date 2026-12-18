@@ -2,7 +2,7 @@
 
 ## python-markdown2 2.5.7 (not yet released)
 
-(nothing yet)
+- [issue #172] Keep footnote definitions inside fenced code blocks literal in safe mode.
 
 
 ## python-markdown2 2.5.6
