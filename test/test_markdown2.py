@@ -505,6 +505,47 @@ versions of markdown2.py this was pathologically slow:</p>
         self.assertEqual((len(md._escape_table), len(md._code_table)), sizes)
     test_reused_instance_tables_do_not_grow.tags = ["issue763"]
 
+    def test_unclosed_inline_links_linear_time(self):
+        import time
+
+        cases = [
+            ("[a](" * 4000, "<p>%s</p>\n" % ("[a](" * 4000)),
+            ("![a](" * 4000, "<p>%s</p>\n" % ("![a](" * 4000)),
+            ("[a](<" * 4000, "<p>%s</p>\n" % ("[a](&lt;" * 4000)),
+            ("[a](<" * 4000 + ")", '<p><a href="%s">a</a></p>\n' % ("&lt;" + "[a](&lt;" * 3999)),
+            ("[a](" * 4000 + ") ", '<p>%s<a href="">a</a> </p>\n' % ("[a](" * 3999)),
+            (
+                ("[a](" + "[x](y) ") * 2000,
+                '<p>%s</p>\n' % ('[a](<a href="y">x</a> ' * 2000),
+            ),
+            (
+                "<http://example.com> " + "[a](" * 4000,
+                '<p><a href="http://example.com">http://example.com</a> %s</p>\n'
+                % ("[a](" * 4000),
+            ),
+            (
+                ("[" + "[a](" * 500 + "](x) ") * 20 + '")',
+                '<p>%s")</p>\n' % (('<a href="x">%s</a> ' % ("[a](" * 500)) * 20),
+            ),
+        ]
+        for text, expected in cases:
+            t0 = time.monotonic()
+            actual = markdown2.markdown(text)
+            elapsed = time.monotonic() - t0
+            self.assertEqual(actual, expected)
+            self.assertLess(
+                elapsed, 1.0, "Too slow (%.3fs) for unclosed inline links" % elapsed
+            )
+        # Ensure autolinks in the unedited suffix still protect brackets
+        # opened inside an earlier resolved anchor under safe_mode="escape".
+        safe_text = "[foo <a title='!['>bar](http://o) <http://example.com/x](http://bad)>"
+        self.assertEqual(
+            markdown2.markdown(safe_text, safe_mode="escape"),
+            '<p><a href="http://o">foo &lt;a title=\'![\'&gt;bar</a> '
+            '<a href="http://example.com/x](http://bad)">http://example.com/x](http://bad)</a></p>\n',
+        )
+    test_unclosed_inline_links_linear_time.tags = ["perf", "issue750"]
+
 
 class DocTestsTestCase(unittest.TestCase):
     def test_api(self):
