@@ -2,6 +2,8 @@
 
 ## python-markdown2 2.5.7 (not yet released)
 
+- [pull #803] Keep footnote definitions inside fenced code blocks literal in safe mode.
+- [pull #738] Fix `<` in code blocks being escaped twice in safe mode (#240)
 - [pull #795] Fix the command line `--output` option keeping only the last file's HTML when given several input files
 
 

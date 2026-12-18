@@ -531,11 +531,6 @@ class Markdown:
         text = self._hash_html_blocks(text, raw=True)
 
         # Strip link definitions, store in hashes.
-        if "footnotes" in self.extras:
-            # Must do footnotes first because an unlucky footnote defn
-            # looks like a link defn:
-            #   [^4]: this "looks like a link defn"
-            text = self._strip_footnote_definitions(text)
         text = self._strip_link_definitions(text)
 
         text = self._run_block_gamut(text)
@@ -1233,6 +1228,11 @@ class Markdown:
 
     @mark_stage(Stage.LINK_DEFS)
     def _strip_link_definitions(self, text: str) -> str:
+        # Let fenced code blocks run before collecting either kind of
+        # definition. A footnote can also look like a link definition.
+        if "footnotes" in self.extras:
+            text = self._strip_footnote_definitions(text)
+
         # Strips link definitions from text, stores the URLs and titles in
         # hash references.
         less_than_tab = self.tab_width - 1
@@ -1697,7 +1697,7 @@ class Markdown:
             None to not have an id attribute and to exclude this header from
             the TOC (if the "toc" extra is specified).
         """
-        header_id = _slugify(html.unescape(text))
+        header_id = _slugify(html.unescape(self._unescape_special_chars(text)))
         if prefix and isinstance(prefix, str):
             header_id = prefix + '-' + header_id
 
@@ -2369,10 +2369,13 @@ class Markdown:
 
         def incomplete_tags_sub(match):
             text = match.group()
+            # hash the `&lt;` so that code blocks don't escape it a second time
+            lt_hash = self._hash_span('&lt;')
+            self._code_table['&lt;'] = lt_hash
             # ensure that we handle escaped incomplete tags properly by consuming and replacing the escapes
             if not self._is_unescaped_re.match(text):
-                text = text.replace('\\<', '&lt;')
-            return text.replace('<', '&lt;')
+                text = text.replace('\\<', lt_hash)
+            return text.replace('<', lt_hash)
 
         text = self._incomplete_tags_re.sub(incomplete_tags_sub, text)
 
