@@ -220,6 +220,36 @@ class DirectTestCase(_MarkdownTestCase):
     Python-markdown (markdown.py).
     """
 
+    def test_wiki_table_continuation_in_literal_blocks(self):
+        row = '|| A || B \\\n> next ||'
+        tags = ('pre', 'code', 'textarea', 'samp', 'kbd', 'script',
+                'style', 'xmp')
+        for tag in tags:
+            source = f'> <{tag}>\n>\n> {row}\n>\n> </{tag}>'
+            self.assertEqual(
+                markdown2.markdown(source, extras=['wiki-tables']),
+                markdown2.markdown(source), tag
+            )
+            table = '> || Name || foo \\\n> bar ||'
+            mixed = source + '\n>\n' + table
+            self.assertEqual(
+                markdown2.markdown(mixed, extras=['wiki-tables']),
+                markdown2.markdown(source + '\n>\n> || Name || foo bar ||',
+                                   extras=['wiki-tables']), tag
+            )
+
+    def test_wiki_table_nested_literal(self):
+        source = ('> <kbd><kbd>Ctrl</kbd> + <kbd>C</kbd>\n>\n'
+                  '> || Name || foo \\\n> bar ||\n>\n> </kbd>')
+        self.assertEqual(markdown2.markdown(source, extras=['wiki-tables']),
+                         markdown2.markdown(source))
+
+    def test_wiki_table_ignores_tags_in_comments(self):
+        source = ('> <!-- <code> -->\n>\n> || Name || foo \\\n'
+                  '> bar ||\n>\n> <!-- </code> -->')
+        html = markdown2.markdown(source, extras=['wiki-tables'])
+        self.assertIn('<td>foo bar</td>', html)
+
     def test_header_ids_from_file_vars(self):
         md = markdown2.Markdown(use_file_vars=True)
         modeline = "<!-- -*- markdown-extras: header-ids{} -*- -->\n"

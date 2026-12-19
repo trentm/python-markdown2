@@ -4585,21 +4585,61 @@ class WikiTables(Extra):
     def run(self, text: str):
         indent = rf'[ ]{{0,{self.md.tab_width - 1}}}'
         row = r'\|\|.+?\|\|'
-        # A blockquote can still contain raw preformatted examples at this
-        # stage. Keep the original single-line rule in those fragments.
-        if '\\\n' in text and not re.search(r'(?im)^(?! *>).*<pre\b', text):
+
+        def table_pattern(row):
+            return re.compile(rf"""
+                (?:(?<=\n\n)|\A\n?)             # leading blank line
+                ^({indent}){row}[ ]*\n           # first row
+                (?:^\1{row}\n)*                 # subsequent rows
+                """, re.M | re.X)
+
+        single_line = table_pattern(row)
+        if '\\\n' in text:
             # Never continue across a blank line or the next row.
             continued = r'(?:.*(?<!\\)\\\n(?![ ]*(?:\n|\|\|)))+.+?(?<!\\)\|\|'
             if 'tables' in self.md.extras:
                 # Leave possible GFM headers to Tables.
                 continued += rf'(?![ ]*\n{indent}(?:{Tables._underline}))'
             row = rf'(?:{row}|\|\|{continued})'
-        wiki_table_re = re.compile(rf'''
-            (?:(?<=\n\n)|\A\n?)                # leading blank line
-            ^({indent}){row}[ ]*\n              # first row
-            (?:^\1{row}\n)*                    # subsequent rows
-            ''', re.M | re.X)
-        return wiki_table_re.sub(self.sub, text)
+        else:
+            return single_line.sub(self.sub, text)
+
+        # Blockquotes can contain raw HTML before it is protected. Keep the
+        # old rule inside literal examples, including their single-line rows.
+        blocks = self._literal_ranges(text)
+        block_end = 0
+
+        def replace(match):
+            nonlocal block_end
+            while blocks and blocks[-1][0] < match.start():
+                block_end = max(block_end, blocks.pop()[1])
+            if match.start() < block_end:
+                return single_line.sub(self.sub, match.group())
+            return self.sub(match)
+
+        return table_pattern(row).sub(replace, text)
+
+    def _literal_ranges(self, text: str) -> list[tuple[int, int]]:
+        if '<' not in text:
+            return []
+        # Ignore tag examples in code spans without shifting source offsets.
+        text = self.md._code_span_re.sub(lambda m: ' ' * len(m[0]), text)
+        tags = re.compile(
+            r'<!--.*?(?:-->|\Z)|'
+            r'(?<!\\)<(/?)(pre|code|samp|kbd|textarea|script|style|xmp)'
+            r'(?=[\s>])', re.I | re.S
+        )
+        starts: dict[str, list[int]] = {}
+        blocks = []
+        for match in tags.finditer(text):
+            if not match[2]:  # HTML comment
+                continue
+            positions = starts.setdefault(match[2].lower(), [])
+            if not match[1]:
+                positions.append(match.start())
+            elif positions:
+                blocks.append((positions.pop(), match.end()))
+        return sorted(blocks, reverse=True)
 
     def sub(self, match: re.Match[str]) -> str:
         ttext = match.group(0).strip()

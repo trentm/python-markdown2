@@ -1,9 +1,13 @@
+Use `const tag = "<textarea>"`.
+
 ||~ Product ||~ Release \
   notes ||
 || Editor || Keep **formatted\
 text** across \
   lines ||
 || Viewer || No change ||
+|| Inline || <code>one</code> \
+two ||
 
 || Incomplete || row \
 || Next || row ||
