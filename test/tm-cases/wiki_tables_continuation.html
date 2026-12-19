@@ -1,0 +1,61 @@
+<p>Use <code>const tag = "&lt;textarea&gt;"</code>.</p>
+
+<table>
+    <thead>
+        <tr>
+            <th>Product</th>
+            <th>Release notes</th>
+        </tr>
+    </thead>
+    <tbody>
+        <tr>
+            <td>Editor</td>
+            <td>Keep <strong>formatted text</strong> across lines</td>
+        </tr>
+        <tr>
+            <td>Viewer</td>
+            <td>No change</td>
+        </tr>
+        <tr>
+            <td>Inline</td>
+            <td><code>one</code> two</td>
+        </tr>
+    </tbody>
+</table>
+
+<p>|| Incomplete || row \
+|| Next || row ||</p>
+
+<p>|| Literal || slash \
+no continuation ||</p>
+
+<p>Ordinary \
+text</p>
+
+<p>|| No marker || first
+second ||</p>
+
+<p>|| Stop || here \</p>
+
+<p>new paragraph ||</p>
+
+<p>|| Left || right \
+escaped \||</p>
+
+<table>
+    <tbody>
+        <tr>
+            <td>Left</td>
+            <td>right escaped \|| inside</td>
+        </tr>
+    </tbody>
+</table>
+
+<blockquote>
+<pre><code>
+syntax example:
+
+|| Name || Value \
+continued ||
+</code></pre>
+</blockquote>

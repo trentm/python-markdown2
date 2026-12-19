@@ -4334,6 +4334,14 @@ class Tables(Extra):
     name = 'tables'
     order = (), (Stage.LISTS,)
 
+    _underline = r'''
+        # underline row with leading bar
+        (?:  \|\ *:?-+:?\ *  )+  \|? \s?[ ]*\n
+        |
+        # or, underline row without leading bar
+        (?:  \ *:?-+:?\ *\|  )+  (?:  \ *:?-+:?\ *  )? \s?[ ]*\n
+    '''
+
     def run(self, text: str):
         """Copying PHP-Markdown and GFM table syntax. Some regex borrowed from
         https://github.com/michelf/php-markdown/blob/lib/Michelf/Markdown.php#L2538
@@ -4343,16 +4351,10 @@ class Tables(Extra):
                 (?:(?<=\n)|\A\n?)             # leading blank line
 
                 ^[ ]{0,%d}                      # allowed whitespace
-                (.*[|].*)[ ]*\n                   # $1: header row (at least one pipe)
+                (.*[|].*)[ ]*\n                 # $1: header row
 
                 ^[ ]{0,%d}                      # allowed whitespace
-                (                               # $2: underline row
-                    # underline row with leading bar
-                    (?:  \|\ *:?-+:?\ *  )+  \|? \s?[ ]*\n
-                    |
-                    # or, underline row without leading bar
-                    (?:  \ *:?-+:?\ *\|  )+  (?:  \ *:?-+:?\ *  )? \s?[ ]*\n
-                )
+                (%s)                            # $2: underline row
 
                 (                               # $3: data rows
                     (?:
@@ -4360,7 +4362,8 @@ class Tables(Extra):
                         .*\|.*[ ]*\n
                     )*
                 )
-            ''' % (less_than_tab, less_than_tab, less_than_tab), re.M | re.X)
+            ''' % (less_than_tab, less_than_tab, self._underline,
+                   less_than_tab), re.M | re.X)
         return table_re.sub(self.sub, text)
 
     @staticmethod
@@ -4580,16 +4583,67 @@ class WikiTables(Extra):
     order = (Tables,), ()
 
     def run(self, text: str):
-        less_than_tab = self.md.tab_width - 1
-        wiki_table_re = re.compile(r'''
-            (?:(?<=\n\n)|\A\n?)            # leading blank line
-            ^([ ]{0,%d})\|\|.+?\|\|[ ]*\n  # first line
-            (^\1\|\|.+?\|\|\n)*        # any number of subsequent lines
-            ''' % less_than_tab, re.M | re.X)
-        return wiki_table_re.sub(self.sub, text)
+        indent = rf'[ ]{{0,{self.md.tab_width - 1}}}'
+        row = r'\|\|.+?\|\|'
+
+        def table_pattern(row):
+            return re.compile(rf"""
+                (?:(?<=\n\n)|\A\n?)             # leading blank line
+                ^({indent}){row}[ ]*\n           # first row
+                (?:^\1{row}\n)*                 # subsequent rows
+                """, re.M | re.X)
+
+        single_line = table_pattern(row)
+        if '\\\n' in text:
+            # Never continue across a blank line or the next row.
+            continued = r'(?:.*(?<!\\)\\\n(?![ ]*(?:\n|\|\|)))+.+?(?<!\\)\|\|'
+            if 'tables' in self.md.extras:
+                # Leave possible GFM headers to Tables.
+                continued += rf'(?![ ]*\n{indent}(?:{Tables._underline}))'
+            row = rf'(?:{row}|\|\|{continued})'
+        else:
+            return single_line.sub(self.sub, text)
+
+        # Blockquotes can contain raw HTML before it is protected. Keep the
+        # old rule inside literal examples, including their single-line rows.
+        blocks = self._literal_ranges(text)
+        block_end = 0
+
+        def replace(match):
+            nonlocal block_end
+            while blocks and blocks[-1][0] < match.start():
+                block_end = max(block_end, blocks.pop()[1])
+            if match.start() < block_end:
+                return single_line.sub(self.sub, match.group())
+            return self.sub(match)
+
+        return table_pattern(row).sub(replace, text)
+
+    def _literal_ranges(self, text: str) -> list[tuple[int, int]]:
+        if '<' not in text:
+            return []
+        # Ignore tag examples in code spans without shifting source offsets.
+        text = self.md._code_span_re.sub(lambda m: ' ' * len(m[0]), text)
+        tags = re.compile(
+            r'<!--.*?(?:-->|\Z)|'
+            r'(?<!\\)<(/?)(pre|code|samp|kbd|textarea|script|style|xmp)'
+            r'(?=[\s>])', re.I | re.S
+        )
+        starts: dict[str, list[int]] = {}
+        blocks = []
+        for match in tags.finditer(text):
+            if not match[2]:  # HTML comment
+                continue
+            positions = starts.setdefault(match[2].lower(), [])
+            if not match[1]:
+                positions.append(match.start())
+            elif positions:
+                blocks.append((positions.pop(), match.end()))
+        return sorted(blocks, reverse=True)
 
     def sub(self, match: re.Match[str]) -> str:
         ttext = match.group(0).strip()
+        ttext = re.sub(r' ?(?<!\\)\\\n *', ' ', ttext)
         rows = []
         for line in ttext.splitlines(0):
             line = line.strip()[2:-2].strip()
