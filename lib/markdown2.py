@@ -4334,6 +4334,14 @@ class Tables(Extra):
     name = 'tables'
     order = (), (Stage.LISTS,)
 
+    _underline = r'''
+        # underline row with leading bar
+        (?:  \|\ *:?-+:?\ *  )+  \|? \s?[ ]*\n
+        |
+        # or, underline row without leading bar
+        (?:  \ *:?-+:?\ *\|  )+  (?:  \ *:?-+:?\ *  )? \s?[ ]*\n
+    '''
+
     def run(self, text: str):
         """Copying PHP-Markdown and GFM table syntax. Some regex borrowed from
         https://github.com/michelf/php-markdown/blob/lib/Michelf/Markdown.php#L2538
@@ -4343,16 +4351,10 @@ class Tables(Extra):
                 (?:(?<=\n)|\A\n?)             # leading blank line
 
                 ^[ ]{0,%d}                      # allowed whitespace
-                (.*[|].*)[ ]*\n                   # $1: header row (at least one pipe)
+                (.*[|].*)[ ]*\n                 # $1: header row
 
                 ^[ ]{0,%d}                      # allowed whitespace
-                (                               # $2: underline row
-                    # underline row with leading bar
-                    (?:  \|\ *:?-+:?\ *  )+  \|? \s?[ ]*\n
-                    |
-                    # or, underline row without leading bar
-                    (?:  \ *:?-+:?\ *\|  )+  (?:  \ *:?-+:?\ *  )? \s?[ ]*\n
-                )
+                (%s)                            # $2: underline row
 
                 (                               # $3: data rows
                     (?:
@@ -4360,7 +4362,8 @@ class Tables(Extra):
                         .*\|.*[ ]*\n
                     )*
                 )
-            ''' % (less_than_tab, less_than_tab, less_than_tab), re.M | re.X)
+            ''' % (less_than_tab, less_than_tab, self._underline,
+                   less_than_tab), re.M | re.X)
         return table_re.sub(self.sub, text)
 
     @staticmethod
@@ -4580,16 +4583,27 @@ class WikiTables(Extra):
     order = (Tables,), ()
 
     def run(self, text: str):
-        less_than_tab = self.md.tab_width - 1
-        wiki_table_re = re.compile(r'''
-            (?:(?<=\n\n)|\A\n?)            # leading blank line
-            ^([ ]{0,%d})\|\|.+?\|\|[ ]*\n  # first line
-            (^\1\|\|.+?\|\|\n)*        # any number of subsequent lines
-            ''' % less_than_tab, re.M | re.X)
+        indent = rf'[ ]{{0,{self.md.tab_width - 1}}}'
+        row = r'\|\|.+?\|\|'
+        # A blockquote can still contain raw preformatted examples at this
+        # stage. Keep the original single-line rule in those fragments.
+        if '\\\n' in text and not re.search(r'(?im)^(?! *>).*<pre\b', text):
+            # Never continue across a blank line or the next row.
+            continued = r'(?:.*(?<!\\)\\\n(?![ ]*(?:\n|\|\|)))+.+?(?<!\\)\|\|'
+            if 'tables' in self.md.extras:
+                # Leave possible GFM headers to Tables.
+                continued += rf'(?![ ]*\n{indent}(?:{Tables._underline}))'
+            row = rf'(?:{row}|\|\|{continued})'
+        wiki_table_re = re.compile(rf'''
+            (?:(?<=\n\n)|\A\n?)                # leading blank line
+            ^({indent}){row}[ ]*\n              # first row
+            (?:^\1{row}\n)*                    # subsequent rows
+            ''', re.M | re.X)
         return wiki_table_re.sub(self.sub, text)
 
     def sub(self, match: re.Match[str]) -> str:
         ttext = match.group(0).strip()
+        ttext = re.sub(r' ?(?<!\\)\\\n *', ' ', ttext)
         rows = []
         for line in ttext.splitlines(0):
             line = line.strip()[2:-2].strip()
