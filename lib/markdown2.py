@@ -4690,8 +4690,9 @@ class UnicodeWithAttrs(str):
 ## {{{ http://code.activestate.com/recipes/577257/ (r1)
 _slugify_strip_re = re.compile(r'[^\w\s-]')
 _slugify_hyphenate_re = re.compile(r'[-\s]+')
-# accents that NFKD splits off Latin/Greek/Cyrillic letters (folded away, as before)
-_slugify_accents_re = re.compile('[\u0300-\u036f]')
+# accents that NFKD splits off Latin/Greek/Cyrillic letters (folded away, as before),
+# plus variation selectors (emoji U+FE0F), which are invisible and never part of an id
+_slugify_accents_re = re.compile('[\u0300-\u036f\ufe00-\ufe0f]')
 def _slugify(value: str) -> str:
     """
     Normalizes string, converts to lowercase, removes non-alpha characters,
@@ -4709,7 +4710,9 @@ def _slugify(value: str) -> str:
         c for c in value
         if unicodedata.category(c) in ('Mn', 'Mc') or not _slugify_strip_re.match(c)
     )
-    value = value.strip().lower()
+    # NFKD above decomposed letters like Arabic alef-with-hamza, Japanese dakuten
+    # kana and Bengali vowel signs; recompose so the id matches the heading as typed
+    value = unicodedata.normalize('NFC', value).strip().lower()
     return _slugify_hyphenate_re.sub('-', value)
 ## end of http://code.activestate.com/recipes/577257/ }}}
 
