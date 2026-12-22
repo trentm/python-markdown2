@@ -1,0 +1,17 @@
+.. note:: Indentation and blank lines in the code are kept
+
+   ```python
+   if a:
+       b()
+
+   c()
+   ```
+
+   .. tip:: Also when nested
+
+      ```python
+      if d:
+          e()
+
+      f()
+      ```

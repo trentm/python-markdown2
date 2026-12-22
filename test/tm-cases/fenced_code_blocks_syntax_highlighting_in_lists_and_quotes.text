@@ -1,0 +1,32 @@
+Markdown inside a highlighted code block is left alone, wherever the block is.
+
+1. In a list item:
+
+   ```text
+   # not a header
+   - not a list
+   - with *no* emphasis
+
+   Not a header either
+   ===================
+
+   [not]: a-link-definition
+   ```
+
+2. In a nested list:
+
+    - inner item
+
+        ```text
+        1. first
+
+        2. second
+        ```
+
+> In a blockquote:
+>
+> ```text
+> - not a list
+>
+> - > not a quote
+> ```
