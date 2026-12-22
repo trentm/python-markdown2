@@ -3732,6 +3732,8 @@ class FencedCodeBlocks(Extra):
         ^[ ]{0,3}\1`*[ \t]*\n           # closing fence
         ''', re.M | re.X | re.S)
 
+    _highlighted_pre_re = re.compile(r'(<pre[^>]*>)(.+?)(\n?(?:</code>)?</pre>)', re.S)
+
     def test(self, text: str):
         if '```' not in text:
             return False
@@ -3773,6 +3775,16 @@ class FencedCodeBlocks(Extra):
         codeblock = unhash_code(codeblock)
         colored = self.md._color_with_pygments(codeblock, lexer,
                                                **formatter_opts)
+
+        def hash_code(match: re.Match[str]) -> str:
+            code = match.group(2)
+            hashed = _hash_text(code)
+            self.md._code_table[code] = hashed
+            return match.group(1) + hashed + match.group(3)
+
+        # hash the code, like `_encode_code` does for code without a lexer. Lists, block quotes
+        # and admonitions process their contents again and would parse or indent it otherwise
+        colored = self._highlighted_pre_re.sub(hash_code, colored)
 
         # add back the indent to all lines
         return self.md._uniform_indent(colored, leading_indent, True)

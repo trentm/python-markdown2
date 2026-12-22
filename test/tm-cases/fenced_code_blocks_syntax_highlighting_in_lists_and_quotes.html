@@ -1,0 +1,40 @@
+<p>Markdown inside a highlighted code block is left alone, wherever the block is.</p>
+
+<ol>
+<li><p>In a list item:</p>
+
+<div class="codehilite">
+<pre><span></span><code># not a header
+- not a list
+- with *no* emphasis
+
+Not a header either
+===================
+
+[not]: a-link-definition
+</code></pre>
+</div></li>
+<li><p>In a nested list:</p>
+
+<ul>
+<li><p>inner item</p>
+
+<div class="codehilite">
+<pre><span></span><code>1. first
+
+2. second
+</code></pre>
+</div></li>
+</ul></li>
+</ol>
+
+<blockquote>
+  <p>In a blockquote:</p>
+  
+  <div class="codehilite">
+<pre><span></span><code>- not a list
+
+- &gt; not a quote
+</code></pre>
+  </div>
+</blockquote>
