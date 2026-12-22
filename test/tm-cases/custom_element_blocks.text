@@ -1,0 +1,21 @@
+<wc>
+<div>
+</div>
+</wc>
+
+<my-card class="example">
+<h1>
+Title
+</h1>
+</my-card>
+
+<wc>
+<invalid>
+</invalid>
+</wc>
+
+<wc>
+<pre>
+*literal*
+</pre>
+</wc>
