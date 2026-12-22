@@ -1,0 +1,7 @@
+   ```python
+   print(1)
+  ```
+
+```wavedrom
+{ "signal": [{ "name": "wave", "wave": "01" }] }
+```

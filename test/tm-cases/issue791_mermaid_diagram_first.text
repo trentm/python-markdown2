@@ -1,0 +1,8 @@
+```mermaid
+graph TD
+A --> B
+```
+
+   ```python
+   print(1)
+  ```
