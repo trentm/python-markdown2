@@ -939,6 +939,13 @@ class Markdown:
         '|samp|script|select|small|span|strong|sub|sup|textarea|time|tt|var'
     )
 
+    # A custom wrapper on its own line can enclose a block. Match the
+    # wrapper before the inner block is replaced by a standalone hash.
+    _block_wrapper_re = re.compile(
+        r'^<([a-zA-Z][\w-]*)(?:[ \t][^>\n]*)?(?<!/)>[ \t]*\n'
+        r'(?=[ \t]*<(?:' + _block_tags_a + r')(?=[\s>]))', re.M
+    )
+
     _liberal_tag_block_re = re.compile(r"""
         (                       # save in \1
             ^                   # start of line  (with re.M)
@@ -1147,7 +1154,13 @@ class Markdown:
         block = ''
         result = ''
 
+        offset = 0
         for chunk in text.splitlines(True):
+            if not tag_count and html_tags_re == self._block_tags_a and chunk.startswith('<'):
+                wrapper = self._block_wrapper_re.match(text, offset)
+                if wrapper and not re.fullmatch(self._span_tags, wrapper.group(1)):
+                    current_tag = wrapper.group(1)
+            offset += len(chunk)
             is_markup = re.match(
                 r'^(\s{{0,{}}})(?:</code>(?=</pre>))?(</?({})\b>?)'.format('' if allow_indent else '0', current_tag), chunk
             )
