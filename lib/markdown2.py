@@ -1939,19 +1939,19 @@ class Markdown:
         re.M | re.X | re.S)
 
     _task_list_item_re = re.compile(r'''
-        (\[[\ xX]\])[ \t]+       # tasklist marker = \1
-        (.*)                   # list item text = \2
-    ''', re.M | re.X | re.S)
+        \A(<p>)?                # loose list items start with a paragraph
+        (\[[\ xX]\])[ \t]+      # task list marker
+        (.*)                    # list item text
+    ''', re.X | re.S)
 
     _task_list_warpper_str = r'<input type="checkbox" class="task-list-item-checkbox" %sdisabled> %s'
 
     def _task_list_item_sub(self, match: re.Match[str]) -> str:
-        marker = match.group(1)
-        item_text = match.group(2)
+        paragraph, marker, item_text = match.groups(default="")
         if marker in ['[x]','[X]']:
-            return self._task_list_warpper_str % ('checked ', item_text)
+            return paragraph + self._task_list_warpper_str % ('checked ', item_text)
         elif marker == '[ ]':
-            return self._task_list_warpper_str % ('', item_text)
+            return paragraph + self._task_list_warpper_str % ('', item_text)
         # returning None has same effect as returning empty str, but only
         # one makes the type checker happy
         return ''
