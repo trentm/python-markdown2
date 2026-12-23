@@ -2348,7 +2348,7 @@ class Markdown:
         else:
             return text
 
-    _naked_lt_re = re.compile(r'<(?![a-z/?\$!])', re.I)
+    _tag_start_re = re.compile(r'</?[a-z]', re.I)
     # Match the '>' first and look behind it, so that the regex engine can
     # scan for the '>' instead of trying every position in the text.
     _naked_gt_re = re.compile(r'''>(?<![a-z0-9?!/'"-]>)''', re.I)
@@ -2363,7 +2363,7 @@ class Markdown:
 
         # Encode naked <'s
         if '<' in text:
-            text = self._naked_lt_re.sub('&lt;', text)
+            text = self._encode_naked_lt(text)
 
         # Encode naked >'s
         # Note: Other markdown implementations (e.g. Markdown.pl, PHP
@@ -2371,6 +2371,83 @@ class Markdown:
         if '>' in text:
             text = self._naked_gt_re.sub('&gt;', text)
         return text
+
+def _encode_naked_lt(self, text: str) -> str:
+        # Encode a '<' unless it starts a complete tag, comment,
+        # processing instruction or declaration. A '<' followed by a
+        # letter but with no closing '>' is not a tag, so encode it
+        # rather than emitting invalid HTML (#128).
+        result = []
+        i = 0
+        missing = set()
+        while True:
+            lt = text.find('<', i)
+            if lt == -1:
+                result.append(text[i:])
+                break
+            result.append(text[i:lt])
+            end = self._tag_end(text, lt, missing)
+            if end == -1:
+                result.append('&lt;')
+                i = lt + 1
+            else:
+                result.append(text[lt:end])
+                i = end
+        return ''.join(result)
+
+    def _tag_end(self, text: str, start: int, missing: set) -> int:
+        # Return the index just past the '>' closing the construct at
+        # text[start] (which is '<'), or -1 if there is none.
+        for prefix, terminator in (('<!--', '-->'),
+                                   ('<![CDATA[', ']]>')):
+            if text.startswith(prefix, start):
+                if terminator in missing:
+                    return start + 1
+                end = text.find(terminator, start + len(prefix))
+                if end == -1:
+                    # Don't rescan for a terminator that isn't there.
+                    missing.add(terminator)
+                    return start + 1
+                return end + len(terminator)
+        if text.startswith('<?', start):
+            end = text.find('?>', start + 2)
+            if end != -1:
+                return end + 2
+            # A bogus processing instruction such as <?-- x --> is
+            # treated as a bogus comment ending at the first '>'.
+            end = text.find('>', start + 2)
+            return start + 1 if end == -1 else end + 1
+        if text[start:start + 9].lower() == '<!doctype':
+            end = text.find('>', start + 2)
+            return -1 if end == -1 else end + 1
+        if text[start + 1:start + 2] in ('!', '?', '$'):
+            # Declarations, processing instructions and template
+            # placeholders keep their historical handling: only a
+            # complete comment/CDATA/PI above is consumed as a whole,
+            # anything else is left as-is.
+            return start + 1
+        if not self._tag_start_re.match(text, start):
+            return -1
+        quote = None
+        prev = ''
+        i = start + 1
+        while i < len(text):
+            char = text[i]
+            if quote is not None:
+                if char == quote:
+                    quote = None
+            elif char in ('"', "'") and prev == '=':
+                # Only a quote starting an attribute value can hide
+                # a '>'; an apostrophe in an unquoted value cannot.
+                quote = char
+            elif char == '<':
+                return -1
+            elif char == '>':
+                return i + 1
+            if not char.isspace():
+                prev = char
+            i += 1
+        return -1
 
     _incomplete_tags_re = re.compile(r"\\*<(!--|/?\w+?(?!\w)\s*?.*?(?:[\s/]+?|$))")
 
