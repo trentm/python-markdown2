@@ -114,7 +114,7 @@ see <https://github.com/trentm/python-markdown2/wiki/Extras> for details):
 #   not yet sure if there implications with this. Compare 'pydoc sre'
 #   and 'perldoc perlre'.
 
-__version_info__ = (2, 5, 6)
+__version_info__ = (2, 5, 7)
 __version__ = '.'.join(map(str, __version_info__))
 __author__ = "Trent Mick"
 
@@ -133,6 +133,7 @@ from typing import Any, Callable, Dict, List, Literal, Optional, Tuple, Type, Ty
 from collections.abc import Collection
 from enum import IntEnum, auto
 from os import urandom
+from urllib.parse import quote
 
 # ---- type defs
 _safe_mode = Literal['replace', 'escape']
@@ -161,7 +162,9 @@ g_escape_table = {ch: _hash_text(ch)
 # Ampersand-encoding based entirely on Nat Irons's Amputator MT plugin:
 #   http://bumppo.net/projects/amputator/
 _AMPERSAND_BODY_RE = r'#?[xX]?(?:[0-9a-fA-F]+|\w+);'
-_AMPERSAND_RE = re.compile(r'&(?!%s)' % _AMPERSAND_BODY_RE)
+# eg: `&` or `\&`
+_AMPERSAND_RE = re.compile(r'(?:\\\\)*\\?&(?!%s)' % _AMPERSAND_BODY_RE)
+# eg: `\&amp;`
 _ESCAPED_AMPERSAND_RE = re.compile(r'(?:\\\\)*\\&(%s)' % _AMPERSAND_BODY_RE)
 
 
@@ -299,6 +302,10 @@ class Markdown:
     # (see _ProcessListItems() for details):
     list_level = 0
 
+    # Lists nested deeper than this are not parsed as lists, to avoid running
+    # into the interpreter's recursion limit (see issue #793):
+    _max_list_level = 32
+
     stage: Stage
     '''Current "stage" of markdown conversion taking place'''
     order: float
@@ -382,6 +389,9 @@ class Markdown:
         self._outdent_re = re.compile(r'^(\t|[ ]{1,%d})' % tab_width, re.M)
         self.cli = cli
 
+        self._reset_tables()
+
+    def _reset_tables(self):
         self._escape_table = g_escape_table.copy()
         self._code_table = {}
         if "smarty-pants" in self.extras:
@@ -395,6 +405,7 @@ class Markdown:
         self.html_spans = {}
         self.list_level = 0
         self.extras = self._instance_extras.copy()
+        self._reset_tables()
         self._setup_extras()
         self._toc = []
 
@@ -524,11 +535,6 @@ class Markdown:
         text = self._hash_html_blocks(text, raw=True)
 
         # Strip link definitions, store in hashes.
-        if "footnotes" in self.extras:
-            # Must do footnotes first because an unlucky footnote defn
-            # looks like a link defn:
-            #   [^4]: this "looks like a link defn"
-            text = self._strip_footnote_definitions(text)
         text = self._strip_link_definitions(text)
 
         text = self._run_block_gamut(text)
@@ -907,7 +913,7 @@ class Markdown:
 
     # I broke out the html5 tags here and add them to _block_tags_a and
     # _block_tags_b.  This way html5 tags are easy to keep track of.
-    _html5tags = '|address|article|aside|canvas|figcaption|figure|footer|header|main|nav|section|video'
+    _html5tags = '|address|article|aside|canvas|details|dialog|figcaption|figure|footer|header|hgroup|main|nav|section|summary|video'
 
     _block_tags_a = 'blockquote|body|dd|del|div|dl|dt|fieldset|form|h[1-6]|head|hr|html|iframe|ins|li|math|noscript|ol|p|pre|script|style|table|tfoot|ul'
     _block_tags_a += _html5tags
@@ -1226,6 +1232,11 @@ class Markdown:
 
     @mark_stage(Stage.LINK_DEFS)
     def _strip_link_definitions(self, text: str) -> str:
+        # Let fenced code blocks run before collecting either kind of
+        # definition. A footnote can also look like a link definition.
+        if "footnotes" in self.extras:
+            text = self._strip_footnote_definitions(text)
+
         # Strips link definitions from text, stores the URLs and titles in
         # hash references.
         less_than_tab = self.tab_width - 1
@@ -1690,7 +1701,7 @@ class Markdown:
             None to not have an id attribute and to exclude this header from
             the TOC (if the "toc" extra is specified).
         """
-        header_id = _slugify(html.unescape(text))
+        header_id = _slugify(html.unescape(self._unescape_special_chars(text)))
         if prefix and isinstance(prefix, str):
             header_id = prefix + '-' + header_id
 
@@ -1855,6 +1866,10 @@ class Markdown:
 
     @mark_stage(Stage.LISTS)
     def _do_lists(self, text: str) -> str:
+        # Don't recurse into ever deeper sub-lists (see issue #793).
+        if self.list_level >= self._max_list_level:
+            return text
+
         # Form HTML ordered (numbered) and unordered (bulleted) lists.
 
         # Iterate over each *non-overlapping* list match.
@@ -2280,7 +2295,8 @@ class Markdown:
         return "\n\n".join(grafs)
 
     def _add_footnotes(self, text: str) -> str:
-        if self.footnotes:
+        # Only referenced footnotes are listed, so there is nothing to add without any reference
+        if self.footnote_ids:
             footer = [
                 '<div class="footnotes">',
                 '<hr' + self.empty_element_suffix,
@@ -2333,21 +2349,27 @@ class Markdown:
             return text
 
     _naked_lt_re = re.compile(r'<(?![a-z/?\$!])', re.I)
-    _naked_gt_re = re.compile(r'''(?<![a-z0-9?!/'"-])>''', re.I)
+    # Match the '>' first and look behind it, so that the regex engine can
+    # scan for the '>' instead of trying every position in the text.
+    _naked_gt_re = re.compile(r'''>(?<![a-z0-9?!/'"-]>)''', re.I)
 
     def _encode_amps_and_angles(self, text: str) -> str:
         # Smart processing for ampersands and angle brackets that need
         # to be encoded.
-        text = _AMPERSAND_RE.sub('&amp;', text)
-        text = _ESCAPED_AMPERSAND_RE.sub(r'&amp;\1', text)
+        # Skip each regex when the text doesn't contain its character.
+        if '&' in text:
+            text = _AMPERSAND_RE.sub('&amp;', text)
+            text = _ESCAPED_AMPERSAND_RE.sub(r'&amp;\1', text)
 
         # Encode naked <'s
-        text = self._naked_lt_re.sub('&lt;', text)
+        if '<' in text:
+            text = self._naked_lt_re.sub('&lt;', text)
 
         # Encode naked >'s
         # Note: Other markdown implementations (e.g. Markdown.pl, PHP
         # Markdown) don't do this.
-        text = self._naked_gt_re.sub('&gt;', text)
+        if '>' in text:
+            text = self._naked_gt_re.sub('&gt;', text)
         return text
 
     _incomplete_tags_re = re.compile(r"\\*<(!--|/?\w+?(?!\w)\s*?.*?(?:[\s/]+?|$))")
@@ -2361,16 +2383,22 @@ class Markdown:
 
         def incomplete_tags_sub(match):
             text = match.group()
+            # hash the `&lt;` so that code blocks don't escape it a second time
+            lt_hash = self._hash_span('&lt;')
+            self._code_table['&lt;'] = lt_hash
             # ensure that we handle escaped incomplete tags properly by consuming and replacing the escapes
             if not self._is_unescaped_re.match(text):
-                text = text.replace('\\<', '&lt;')
-            return text.replace('<', '&lt;')
+                text = text.replace('\\<', lt_hash)
+            return text.replace('<', lt_hash)
 
         text = self._incomplete_tags_re.sub(incomplete_tags_sub, text)
 
         return text
 
     def _encode_backslash_escapes(self, text: str) -> str:
+        # Every search string below starts with a backslash.
+        if '\\' not in text:
+            return text
         for ch, escape in list(self._escape_table.items()):
             text = text.replace("\\"+ch, escape)
         return text
@@ -2421,19 +2449,33 @@ class Markdown:
 
     def _unescape_special_chars(self, text: str) -> str:
         # Swap back in all the special characters we've hidden.
-        hashmap = tuple(self._escape_table.items()) + tuple(self._code_table.items())
+        if 'md5-' not in text:
+            return text
+        # Build the hash -> original mapping directly, without intermediate tuples.
         # html_blocks table is in format {hash: item} compared to usual {item: hash}
-        hashmap += tuple(tuple(reversed(i)) for i in self.html_blocks.items())
-        replacements = {}
-        for ch, hash in hashmap:
+        replacements: dict[str, str] = {}
+        for ch, hash in self._escape_table.items():
             replacements.setdefault(hash, ch)
-        while True:
-            orig_text = text
-            # Scan once per nesting level instead of once for every stored hash.
-            text = re.sub(r'md5-[0-9a-f]{32}',
-                          lambda match: replacements.get(match[0], match[0]), text)
-            if text == orig_text:
-                break
+        for ch, hash in self._code_table.items():
+            replacements.setdefault(hash, ch)
+        for hash, item in self.html_blocks.items():
+            replacements.setdefault(hash, item)
+
+        def _sub(match: re.Match) -> str:
+            nonlocal replaced
+            val = replacements.get(match[0])
+            if val is None:
+                return match[0]
+            replaced = True
+            return val
+
+        # Scan once per nesting level instead of once for every stored hash.
+        # Stop when a pass makes no replacement, rather than comparing the
+        # whole text against the previous pass.
+        replaced = True
+        while replaced:
+            replaced = False
+            text = re.sub(r'md5-[0-9a-f]{32}', _sub, text)
         return text
 
     def _outdent(self, text: str) -> str:
@@ -3685,9 +3727,9 @@ class FencedCodeBlocks(Extra):
 
     fenced_code_block_re = re.compile(r'''
         (?:\n+|\A\n?|(?<=\n))
-        (^[ \t]*`{3,})\s{0,99}?([\w+-]+)?\s{0,99}?\n  # $1 = opening fence (captured for back-referencing), $2 = optional lang
+        (^[ \t]*`{3,})\s{0,99}?([\w+\#.-]+)?\s{0,99}?\n  # $1 = opening fence (captured for back-referencing), $2 = optional lang
         (.*?)                             # $3 = code block content
-        \1[ \t]*\n                      # closing fence
+        ^[ ]{0,3}\1`*[ \t]*\n           # closing fence
         ''', re.M | re.X | re.S)
 
     def test(self, text: str):
@@ -3919,7 +3961,7 @@ class LinkPatterns(Extra):
                     continue
 
                 escaped_href = (
-                    href.replace('"', '&quot;')  # b/c of attr quote
+                    quote(href, safe=":/?#[]@!$&'()*+,;=%")
                         # To avoid markdown <em> and <strong>:
                         .replace('*', self.md._escape_table['*'])
                         .replace('_', self.md._escape_table['_']))
@@ -5054,7 +5096,7 @@ def main(argv=None):
                        "Markdown.pl")
     if not paths:
         paths = ['-']
-    for path in paths:
+    for i, path in enumerate(paths):
         if path == '-':
             text = sys.stdin.read()
         else:
@@ -5076,7 +5118,8 @@ def main(argv=None):
             use_file_vars=opts.use_file_vars,
             cli=True)
         if opts.output:
-            with open(opts.output, 'w') as f:
+            # Append after the first path so every file's HTML is kept
+            with open(opts.output, 'w' if i == 0 else 'a') as f:
                 f.write(html)
         else:
             sys.stdout.write(html)
