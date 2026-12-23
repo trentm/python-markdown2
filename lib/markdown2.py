@@ -5103,7 +5103,7 @@ def main(argv=None):
             cli=True)
         if opts.output:
             # Append after the first path so every file's HTML is kept
-            with open(opts.output, 'w' if i == 0 else 'a') as f:
+            with open(opts.output, 'w' if i == 0 else 'a', encoding="utf-8") as f:
                 f.write(html)
         else:
             sys.stdout.write(html)
