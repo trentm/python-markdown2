@@ -5,6 +5,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 
 class FileVarsTestCase(unittest.TestCase):
@@ -59,6 +60,18 @@ class FileVarsTestCase(unittest.TestCase):
             self.assertEqual(stdout, "")
             html = output.read_text(encoding="utf-8")
         self.assertIn('<h1 id="heading">Heading</h1>', html)
+
+    def test_output_option_writes_utf8_in_c_locale(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "input.md"
+            source.write_text("# \u6771\u4eac\n", encoding="utf-8")
+            output = Path(directory) / "output.html"
+            with patch.dict(
+                "os.environ", LC_ALL="C", PYTHONUTF8="0", PYTHONCOERCECLOCALE="0"
+            ):
+                self.run_cli(source, "--output", output)
+            html = output.read_text(encoding="utf-8")
+        self.assertEqual(html, "<h1>\u6771\u4eac</h1>\n")
 
     def test_output_option_with_multiple_paths(self):
         with tempfile.TemporaryDirectory() as directory:
