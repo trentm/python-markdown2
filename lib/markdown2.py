@@ -3853,7 +3853,7 @@ class Latex(Extra):
     _single_re = re.compile(r'(?<!`)(`)(.*?)(?<!`)\1(?!`)') # Wrapped in a single `
 
     converter = None
-    code_blocks = {}
+    code_blocks: dict[str, str]
 
     def _convert_single_match(self, match):
         return self.converter.convert(match.group(1))
@@ -3872,6 +3872,10 @@ class Latex(Extra):
             self.converter = latex2mathml.converter
         except ImportError:
             raise ImportError('The "latex" extra requires the "latex2mathml" package to be installed.')
+
+        # Start each run with no code blocks, so that blocks from an earlier
+        # document are not kept or put back into this one
+        self.code_blocks = {}
 
         # Escape by replacing with a code block
         text = self._pre_code_block_re.sub(self.code_placeholder, text)
