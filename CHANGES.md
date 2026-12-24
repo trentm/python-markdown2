@@ -8,6 +8,7 @@
 - [pull #794] Fix `RecursionError` on lines with many list markers, such as `1. 2. 3. ...`, by limiting list nesting to 32 levels (#793)
 - [pull #795] Fix the command line `--output` option keeping only the last file's HTML when given several input files
 - [pull #796] Treat `details`, `summary`, `dialog` and `hgroup` as block-level HTML so they are no longer wrapped in `<p>` tags
+- [pull #819] Fix `mixed` header ids ignoring an unquoted or single-quoted `id` in an HTML header, and taking the id from attributes such as `data-id`
 
 
 ## python-markdown2 2.5.6
