@@ -972,17 +972,16 @@ class Markdown:
                 tag = None
 
         if not tag:
-            m = re.match(r'.*?<(\S).*?\s*>', html, re.S)
-            # tag shouldn't be none but make the assertion for type checker
-            assert m is not None
-            tag = m.group(1)
+            # the tag may be incomplete, e.g. `<p\n</p`, so do not look for the `>`
+            m = re.search(r'<([\w-]+)', html)
+            tag = m.group(1) if m else None
 
         if raw and self.safe_mode:
             html = self._sanitize_html(html)
         elif 'markdown-in-html' in self.extras and 'markdown' in html:
             first_line = html.split('\n', 1)[0]
             m = self._html_markdown_attr_re.search(first_line)
-            if m:
+            if m and tag:
                 lines = html.split('\n')
                 # if MD is on same line as opening tag then split across two lines
                 lines = list(filter(None, (re.split(r'(.*?<%s.*markdown.*?>)' % tag, lines[0])))) + lines[1:]
