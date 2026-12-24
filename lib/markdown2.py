@@ -1737,17 +1737,22 @@ class Markdown:
         (^(.+)[ \t]{0,99}\n(=+|-+)[ \t]*\n+)
         |
         (^(\#{1,6})  # \1 = string of #'s
-        [ \t]%s
+        (?P<space>[ \t]+)%s
         (.+?)       # \2 = Header text
         [ \t]{0,99}
-        (?<!\\)     # ensure not an escaped trailing '#'
-        \#*         # optional closing #'s (not counted)
+        (?:         # optional closing #'s (not counted)
+            (?<!\\) # ensure not an escaped trailing '#'
+            # if there is a space after the opening #'s then there must be one
+            # before the closing #'s too, so that `# C#` keeps its '#'
+            (?(space)(?<=[ \t]))
+            \#+
+        )?
         \n+
         )
         '''
 
-    _h_re = re.compile(_h_re_base % '*', re.X | re.M)
-    _h_re_tag_friendly = re.compile(_h_re_base % '+', re.X | re.M)
+    _h_re = re.compile(_h_re_base % '?', re.X | re.M)
+    _h_re_tag_friendly = re.compile(_h_re_base % '', re.X | re.M)
 
     def _h_sub(self, match: re.Match[str]) -> str:
         '''Handles processing markdown headers'''
@@ -1760,7 +1765,7 @@ class Markdown:
         else:
             # atx header
             n = len(match.group(5))
-            header_group = match.group(6)
+            header_group = match.group(7)
 
         demote_headers = self.extras.get("demote-headers")
         if demote_headers:
