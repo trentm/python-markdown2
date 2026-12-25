@@ -4139,7 +4139,7 @@ class Numbering(Extra):
         # First pass to define all the references
         regex_defns = re.compile(r'''
             \[\#(\w+) # the counter.  Open square plus hash plus a word \1
-            ([^@]*)   # Some optional characters, that aren't an @. \2
+            ([^@\]]*) # Some optional characters, that aren't an @ or a ]. \2
             @(\w+)       # the id.  Should this be normed? \3
             ([^\]]*)\]   # The rest of the text up to the terminating ] \4
             ''', re.VERBOSE)
