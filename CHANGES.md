@@ -2,7 +2,7 @@
 
 ## python-markdown2 2.5.7 (not yet released)
 
-- [pull #NNN] Fix the `numbering` extra turning text into a caption from a `[#name` without an `@id`, such as `[#12]`, up to a later `@` and `]`
+- [pull #822] Fix the `numbering` extra turning text into a caption from a `[#name` without an `@id`, such as `[#12]`, up to a later `@` and `]`
 - [pull #784] Speed up `_encode_amps_and_angles` by skipping its regexes for text without `&`, `<` or `>`
 - [pull #803] Keep footnote definitions inside fenced code blocks literal in safe mode.
 - [pull #738] Fix `<` in code blocks being escaped twice in safe mode (#240)
