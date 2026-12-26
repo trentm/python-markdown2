@@ -1,0 +1,4 @@
+Auto-link email addresses with a plus tag or other atext characters in the local part:
+- <foo+tag@example.com>
+- <first.last+tag@sub.example.co.uk>
+- <foo%bar@example.com>
