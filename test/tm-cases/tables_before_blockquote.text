@@ -1,0 +1,10 @@
+| Name | Value |
+| ---- | ----- |
+| x    | y     |
+| >    | z     |
+   > Keep both words | in the quote.
+   > Keep this line too.
+
+| Flag | Meaning |
+| ---- | ------- |
+> A quote | immediately after the separator.
