@@ -1565,6 +1565,7 @@ class Markdown:
               (?P<title>.*?)
               \2
             )?                  # title is optional
+          [ \t]*
           \)$
         ''', re.X | re.S)
     _tail_of_reference_link_re = re.compile(r'''
