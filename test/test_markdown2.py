@@ -230,6 +230,13 @@ class DirectTestCase(_MarkdownTestCase):
             self.assertIn('<h1 id="{}">Heading</h1>'.format(heading_id), html)
             self.assertEqual(md.convert("# Heading\n"), "<h1>Heading</h1>\n")
 
+    def test_wiki_table_trailing_spaces(self):
+        md = markdown2.Markdown(extras=["wiki-tables"])
+        table = "|| ~Name || ~Value ||\n|| one || 1 ||\n|| two || 2 ||\n"
+        expected = md.convert(table)
+        self.assertIn("<td>2</td>", expected)
+        self.assertEqual(md.convert(table.replace("||\n", "||  \n")), expected)
+
     def test_toc_from_file_vars(self):
         md = markdown2.Markdown(use_file_vars=True)
         for option in ("toc", "header-ids, toc"):
