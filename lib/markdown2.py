@@ -2281,8 +2281,8 @@ class Markdown:
                             graf = graf[:start]
                         else:
                             # Not quite a cuddled list. (See not_quite_a_list_cuddled_lists test case)
-                            # Store as a simple paragraph.
-                            graf = cuddled_list
+                            # Store as a simple paragraph, with the text before it.
+                            graf = graf[:start] + cuddled_list
                             cuddled_list = None
 
                 # Wrap <p> tags.
