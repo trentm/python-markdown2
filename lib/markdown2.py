@@ -5030,7 +5030,7 @@ def main(argv=None):
     parser.add_argument('--output', type=str, help='output to a file instead of stdout')
     parser.set_defaults(log_level=logging.INFO, compare=False,
                         encoding="utf-8", safe_mode=None, use_file_vars=False)
-    opts = parser.parse_args()
+    opts = parser.parse_args(argv[1:])
     paths = opts.paths
     log.setLevel(opts.log_level)
 
