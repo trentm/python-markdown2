@@ -1,0 +1,25 @@
+Highlighted code keeps its HTML entities:
+
+```html
+<p>5 &lt; 6 &amp;&amp; 7 &gt; 6</p>
+```
+
+```text
+&lt;br&gt; is shown as <br>
+```
+
+- in a list:
+
+    ```text
+    &amp;lt;
+    ```
+
+> ```text
+> in a quote &amp;
+> ```
+
+The same as code without a lexer:
+
+```
+&lt;br&gt; is shown as <br>
+```

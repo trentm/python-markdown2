@@ -3759,6 +3759,10 @@ class FencedCodeBlocks(Extra):
 
         def unhash_code(codeblock):
             codeblock = self.md._unhash_html_spans(codeblock, code=True)
+            if not self.md.safe_mode:
+                # only safe mode escapes the code of a fenced block before this
+                # point, so any entities in here were written by the author
+                return codeblock
             replacements = [
                 ("&amp;", "&"),
                 ("&lt;", "<"),
