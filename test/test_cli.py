@@ -5,6 +5,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 
 class FileVarsTestCase(unittest.TestCase):
@@ -15,7 +16,7 @@ class FileVarsTestCase(unittest.TestCase):
         result = subprocess.run(
             [sys.executable, str(self.script), *map(str, args)],
             input=text,
-            text=True,
+            text=isinstance(text, str),
             capture_output=True,
             timeout=10,
         )
@@ -25,6 +26,18 @@ class FileVarsTestCase(unittest.TestCase):
     def test_file_vars_from_stdin(self):
         html = self.run_cli("--use-file-vars", text=self.source)
         self.assertIn('<h1 id="heading">Heading</h1>', html)
+
+    def test_encoding_from_stdin(self):
+        data = "# Heading\n".encode("utf-16")
+        for paths in ((), ("-",)):
+            with self.subTest(paths=paths):
+                html = self.run_cli("--encoding", "utf-16", *paths, text=data)
+                self.assertEqual(html.splitlines(), [b"<h1>Heading</h1>"])
+
+    def test_stdin_uses_stream_encoding_by_default(self):
+        with patch.dict("os.environ", PYTHONIOENCODING="latin-1"):
+            html = self.run_cli(text=b"# Caf\xe9\n")
+        self.assertEqual(html.splitlines(), [b"<h1>Caf\xe9</h1>"])
 
     def test_file_vars_before_path(self):
         with tempfile.TemporaryDirectory() as directory:
