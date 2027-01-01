@@ -2,6 +2,7 @@
 
 ## python-markdown2 2.5.7 (not yet released)
 
+- Fix `alerts` extra not recognising lowercase or mixed-case markers such as `[!note]`, leaving a stray `<br />` when the marker line has trailing spaces, and rendering a list directly after the marker as paragraph text
 - [pull #784] Speed up `_encode_amps_and_angles` by skipping its regexes for text without `&`, `<` or `>`
 - [pull #803] Keep footnote definitions inside fenced code blocks literal in safe mode.
 - [pull #738] Fix `<` in code blocks being escaped twice in safe mode (#240)
