@@ -3452,7 +3452,8 @@ class LinkProcessor(Extra):
                     .replace('_', self.md._escape_table['_'])
                 )
                 if self.md.safe_mode:
-                    title = self.md._hash_span(title)
+                    # restore backslash escapes now, nothing unhashes inside the hashed span later
+                    title = self.md._hash_span(self.md._unescape_special_chars(title))
                 title_str = f' title="{title}"'
             else:
                 title_str = ''
