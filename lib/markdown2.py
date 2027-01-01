@@ -1787,7 +1787,8 @@ class Markdown:
             if header_id:
                 header_id_attr = ' id="%s"' % header_id
         if "toc" in self.extras and header_id:
-            self._toc_add_entry(n, header_id, html)
+            # in safe mode inline HTML is still hashed here, and toc_html is never unhashed
+            self._toc_add_entry(n, header_id, self._unhash_html_spans(html) if self.safe_mode else html)
         return "<h%d%s>%s</h%d>\n\n" % (n, header_id_attr, html, n)
 
     _h_tag_re = re.compile(r'''
