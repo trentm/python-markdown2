@@ -1567,6 +1567,7 @@ class Markdown:
             )?                  # title is optional
           \)$
         ''', re.X | re.S)
+    _escaped_quote_re = re.compile(r'''(?<!\\)((?:\\\\)*)\\(["'])''')
     _tail_of_reference_link_re = re.compile(r'''
           # Match tail of: [text][id]
           [ ]?          # one optional space
@@ -3446,6 +3447,8 @@ class LinkProcessor(Extra):
                 if self.md.safe_mode:
                     # expose span contents for escaping - fix #691, #703
                     title = self.md._unhash_html_spans(title, spans=True, code=True)
+                # a backslash-escaped quote is a literal quote, drop the backslash
+                title = self.md._escaped_quote_re.sub(r'\1\2', title)
                 title = (
                     _xml_escape_attr(title)
                     .replace('*', self.md._escape_table['*'])
