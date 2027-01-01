@@ -3465,9 +3465,12 @@ class LinkProcessor(Extra):
                     curr_pos = start_idx + 1
                     continue
 
-                if link_text and self.md.safe_mode:
+                if link_text:
                     # expose span contents for escaping - fix #699, #703
+                    # also stops code span placeholders leaking into the alt text
                     link_text = self.md._unhash_html_spans(link_text, spans=True, code=True)
+                    # and backslash escapes, nothing unhashes inside the hashed alt later
+                    link_text = self.md._unescape_special_chars(link_text)
 
                 start_idx -= 1
                 result, skip = self.process_image(url, title_str, link_text)
