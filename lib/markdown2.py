@@ -4356,7 +4356,7 @@ class Tables(Extra):
 
                 (                               # $3: data rows
                     (?:
-                        ^[ ]{0,%d}(?!\ )         # ensure line begins with 0 to less_than_tab spaces
+                        ^[ ]{0,%d}(?![ >])      # stop at indented code or a blockquote
                         .*\|.*[ ]*\n
                     )*
                 )
