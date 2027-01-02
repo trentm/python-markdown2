@@ -4348,11 +4348,12 @@ class Tables(Extra):
                 ^[ ]{0,%d}                      # allowed whitespace
                 (                               # $2: underline row
                     # underline row with leading bar
-                    (?:  \|\ *:?-+:?\ *  )+  \|? \s?[ ]*\n
+                    (?:  \|\ *:?-+:?\ *  )+  \|?
                     |
                     # or, underline row without leading bar
-                    (?:  \ *:?-+:?\ *\|  )+  (?:  \ *:?-+:?\ *  )? \s?[ ]*\n
+                    (?:  \ *:?-+:?\ *\|  )+  (?:  \ *:?-+:?\ *  )?
                 )
+                [^\S\n]?[ ]*\n                 # allow e.g. NBSP, but not another newline
 
                 (                               # $3: data rows
                     (?:
