@@ -505,6 +505,28 @@ versions of markdown2.py this was pathologically slow:</p>
         self.assertEqual((len(md._escape_table), len(md._code_table)), sizes)
     test_reused_instance_tables_do_not_grow.tags = ["issue763"]
 
+    def test_latex_code_spans_do_not_leak_between_conversions(self):
+        try:
+            import latex2mathml  # noqa: F401
+        except ImportError:
+            self.skipTest("the latex extra needs latex2mathml")
+        markdown2.markdown("Use `secret = $1` and $a$", extras=["latex"])
+        text = " ".join("<!--CODE_BLOCK_%s-->" % i for i in range(1000))
+        self.assertNotIn("secret", markdown2.markdown(text, extras=["latex"]))
+    test_latex_code_spans_do_not_leak_between_conversions.tags = ["latex"]
+
+    def test_latex_code_blocks_do_not_grow(self):
+        try:
+            import latex2mathml  # noqa: F401
+        except ImportError:
+            self.skipTest("the latex extra needs latex2mathml")
+        md = markdown2.Markdown(extras=["latex"])
+        for i in range(5):
+            md.convert("`code%s` and $a$" % i)
+        latex = next(e for e in md.extra_classes.values() if isinstance(e, markdown2.Latex))
+        self.assertEqual(len(latex.code_blocks), 1)
+    test_latex_code_blocks_do_not_grow.tags = ["latex"]
+
 
 class DocTestsTestCase(unittest.TestCase):
     def test_api(self):
