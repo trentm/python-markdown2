@@ -1,0 +1,10 @@
+An opening and a closing tag that are both incomplete:
+
+<div
+  id="a"
+</div
+
+The text after it is *still* converted.
+
+<p
+</p
