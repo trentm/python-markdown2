@@ -8,6 +8,7 @@
 - [pull #794] Fix `RecursionError` on lines with many list markers, such as `1. 2. 3. ...`, by limiting list nesting to 32 levels (#793)
 - [pull #795] Fix the command line `--output` option keeping only the last file's HTML when given several input files
 - [pull #796] Treat `details`, `summary`, `dialog` and `hgroup` as block-level HTML so they are no longer wrapped in `<p>` tags
+- [pull #808] Fix `fenced-code-blocks` extra parsing highlighted code as Markdown inside lists and block quotes and in safe mode, and changing its indentation and blank lines inside admonitions
 
 
 ## python-markdown2 2.5.6
