@@ -1,0 +1,12 @@
+A diagram:
+
+```mermaid
+graph LR
+  A-->B
+```
+
+and some code:
+
+```python
+print(1 + 2)
+```

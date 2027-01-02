@@ -3755,7 +3755,7 @@ class FencedCodeBlocks(Extra):
             leading_indent: the indentation to prefix the block with
             lexer (pygments.Lexer): the lexer to use
         '''
-        formatter_opts = self.md.extras['fenced-code-blocks'] or {}
+        formatter_opts = self.md.extras.get('fenced-code-blocks') or {}
 
         def unhash_code(codeblock):
             codeblock = self.md._unhash_html_spans(codeblock, code=True)
