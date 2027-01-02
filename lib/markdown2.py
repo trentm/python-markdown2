@@ -3881,8 +3881,10 @@ class Latex(Extra):
         text = self._single_dollar_re.sub(self._convert_single_match, text)
         text = self._double_dollar_re.sub(self._convert_double_match, text)
 
-        # Convert placeholder tag back to original code
-        for placeholder, code_block in self.code_blocks.items():
+        # Convert placeholder tag back to original code. Go from the last one
+        # to the first: a block can hold the placeholders of earlier ones, as
+        # in a ``` block around a `code span`.
+        for placeholder, code_block in reversed(self.code_blocks.items()):
             text = text.replace(placeholder, code_block)
 
         return text
