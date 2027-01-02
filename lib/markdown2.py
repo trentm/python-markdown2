@@ -4244,18 +4244,19 @@ class SmartyPants(Extra):
     # apostrophe; e.g. ignores the fact that "round", "bout", "twer", and
     # "twixt" can be written without an initial apostrophe. This is fine because
     # using scare quotes (single quotation marks) is rare.
-    _apostrophe_year_re = re.compile(r"'(\d\d)(?=(\s|,|;|\.|\?|!|$))")
+    _apostrophe_year_re = re.compile(r"'(\d\d)(?=s?(\s|,|;|\.|\?|!|$))")
     _contractions = ["tis", "twas", "twer", "neath", "o", "n",
-        "round", "bout", "twixt", "nuff", "fraid", "sup"]
-
+        "round", "bout", "twixt", "nuff", "fraid", "sup", "ol", "nother"]
+    # A listed word must end here, optionally after the endings of "'twere" and
+    # "'twasn't". "md5-" is the start of the placeholder of an inline HTML tag.
+    _contractions_re = re.compile(
+        r"'(?=(?:%s)(?:e|e?n't)?(?:md5-|[\W_]|$))"
+        % "|".join(_contractions + [c.capitalize() for c in _contractions])
+    )
 
     def contractions(self, text: str) -> str:
         text = self._apostrophe_year_re.sub(r"&#8217;\1", text)
-        for c in self._contractions:
-            text = text.replace("'%s" % c, "&#8217;%s" % c)
-            text = text.replace("'%s" % c.capitalize(),
-                "&#8217;%s" % c.capitalize())
-        return text
+        return self._contractions_re.sub("&#8217;", text)
 
     def run(self, text: str):
         """Fancifies 'single quotes', "double quotes", and apostrophes.
