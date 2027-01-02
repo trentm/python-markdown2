@@ -5107,7 +5107,7 @@ def main(argv=None):
                 f.write(html)
         else:
             sys.stdout.write(html)
-        if extras and "toc" in extras:
+        if extras and "toc" in extras and html.toc_html is not None:
             log.debug("toc_html: " +
                 str(html.toc_html.encode(sys.stdout.encoding or "utf-8", 'xmlcharrefreplace')))
         if opts.compare:
