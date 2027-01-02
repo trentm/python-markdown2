@@ -766,7 +766,7 @@ class Markdown:
         if match.group(1).strip() == '-*-' and match.group(4).strip() == '-*-':
             lead_ws = re.findall(r'^\s*', match.group(1))[0]
             tail_ws = re.findall(r'\s*$', match.group(4))[0]
-            return '{}<!-- {} {} {} -->{}'.format(lead_ws, '-*-', match.group(2).strip(), '-*-', tail_ws)
+            return '{}<!-- {} {} {} -->{}'.format(lead_ws, '-*-', (match.group(2) or '').strip(), '-*-', tail_ws)
 
         start, end = match.span()
         return match.string[start: end]
@@ -786,7 +786,7 @@ class Markdown:
         if "-*-" in head:
             match = self._emacs_oneliner_vars_pat.search(head)
             if match:
-                emacs_vars_str = match.group(2)
+                emacs_vars_str = match.group(2) or ''
                 assert '\n' not in emacs_vars_str
                 emacs_var_strs = [s.strip() for s in emacs_vars_str.split(';')
                                   if s.strip()]
