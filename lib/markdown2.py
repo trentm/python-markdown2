@@ -3570,7 +3570,7 @@ class Alerts(Extra):
         <p>
         \[!(?P<type>NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]
         (?P<closing_tag></p>[ \t]*\n?)?
-        (?P<contents>[\s\S]+?)
+        (?P<contents>[\s\S]*?)
         </blockquote>
     ''', re.X
     )
