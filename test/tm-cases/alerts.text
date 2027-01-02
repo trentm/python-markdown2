@@ -13,3 +13,13 @@
 > [!CAUTION]
 >
 > Advises about risks or negative outcomes of certain actions.
+
+> [!note]
+> Lowercase markers are alerts on GitHub too.
+
+> [!Warning]   
+> Trailing spaces after the marker.
+
+> [!TIP]
+> - a list right after the marker
+> - second item

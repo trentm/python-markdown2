@@ -3563,19 +3563,30 @@ class Alerts(Extra):
     '''
 
     name = 'alerts'
-    order = (), (Stage.BLOCK_QUOTES, )
+    order = (Stage.BLOCK_QUOTES, ), (Stage.BLOCK_QUOTES, )
 
     alert_re = re.compile(r'''
         <blockquote>\s*
         <p>
         \[!(?P<type>NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]
+        (?:<br\s*/?>[ \t]*\n?)?
         (?P<closing_tag></p>[ \t]*\n?)?
         (?P<contents>[\s\S]+?)
         </blockquote>
-    ''', re.X
+    ''', re.X | re.I
+    )
+
+    # A list directly after the marker line would otherwise be read as a
+    # lazy continuation of the marker paragraph, instead of as a list.
+    _alert_list_re = re.compile(
+        r"^(?P<marker>[ \t]*>[ \t]?\[!(?:NOTE|TIP|IMPORTANT|WARNING|CAUTION)\][ \t]*\n)"
+        r"(?=[ \t]*>[ \t]?(?:[-+*]|\d{1,9}[.)])[ \t])",
+        re.M | re.I,
     )
 
     def test(self, text: str):
+        if self.md.order < Stage.BLOCK_QUOTES:
+            return "[!" in text
         return "<blockquote>" in text
 
     def sub(self, match: re.Match[str]) -> str:
@@ -3588,6 +3599,8 @@ class Alerts(Extra):
             return f'<div class="alert {typ}">\n{heading}\n<p>{contents}\n</div>'
 
     def run(self, text: str):
+        if self.md.order < Stage.BLOCK_QUOTES:
+            return self._alert_list_re.sub(r"\g<marker>>\n", text)
         return self.alert_re.sub(self.sub, text)
 
 
