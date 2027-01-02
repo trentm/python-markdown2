@@ -1,0 +1,32 @@
+<p>Highlighted code keeps its HTML entities:</p>
+
+<div class="codehilite">
+<pre><span></span><code><span class="p">&lt;</span><span class="nt">p</span><span class="p">&gt;</span>5 <span class="ni">&amp;lt;</span> 6 <span class="ni">&amp;amp;&amp;amp;</span> 7 <span class="ni">&amp;gt;</span> 6<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</code></pre>
+</div>
+
+<div class="codehilite">
+<pre><span></span><code>&amp;lt;br&amp;gt; is shown as &lt;br&gt;
+</code></pre>
+</div>
+
+<ul>
+<li><p>in a list:</p>
+
+<div class="codehilite">
+<pre><span></span><code>&amp;amp;lt;
+</code></pre>
+</div></li>
+</ul>
+
+<blockquote>
+  <div class="codehilite">
+<pre><span></span><code>in a quote &amp;amp;
+</code></pre>
+  </div>
+</blockquote>
+
+<p>The same as code without a lexer:</p>
+
+<pre><code>&amp;lt;br&amp;gt; is shown as &lt;br&gt;
+</code></pre>
