@@ -1499,6 +1499,10 @@ class Markdown:
                     # sanitise but leave comment body intact for further markdown processing
                     tokens.append(self._sanitize_html(is_comment.group(2)))
                     tokens.append(self._hash_span(self._sanitize_html(is_comment.group(3))))
+                elif self.safe_mode == 'escape' and any(key in token for key in code_hashes):
+                    # hashing this would bury the code span placeholders where the
+                    # restore step below can't find them, so leave it as escaped text
+                    tokens.append(self._sanitize_html(token))
                 elif self._is_unescaped_re.match(token) is None:
                     # if the HTML is escaped then escape any special chars and add the token as-is
                     tokens.append(

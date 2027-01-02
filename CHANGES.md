@@ -2,6 +2,7 @@
 
 ## python-markdown2 2.5.7 (not yet released)
 
+- [pull #807] Fix `safe_mode="escape"` replacing code spans inside angle brackets, such as `` <`name`> ``, with `md5-...` placeholders
 - [pull #784] Speed up `_encode_amps_and_angles` by skipping its regexes for text without `&`, `<` or `>`
 - [pull #803] Keep footnote definitions inside fenced code blocks literal in safe mode.
 - [pull #738] Fix `<` in code blocks being escaped twice in safe mode (#240)
