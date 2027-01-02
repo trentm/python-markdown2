@@ -567,14 +567,32 @@ class Markdown:
                 # TOC will only be out of order if mixed headers is enabled
                 def toc_sort(entry):
                     '''Sort the TOC by order of appearance in text'''
+                    # The rendered heading may already have numbered footnotes
+                    # where the TOC entry still has placeholders. Match by ID.
                     match = re.search(
-                        # header tag, any attrs, the ID, any attrs, the text, close tag
-                        r'^<(h%d).*?id=(["\'])%s\2.*>%s</\1>$' % (entry[0], entry[1], re.escape(entry[2])),
+                        r'^<h%d\b[^>]*\sid=(["\'])%s\1'
+                        % (entry[0], re.escape(entry[1])),
                         text, re.M
                     )
                     return match.start() if match else 0
 
                 self._toc.sort(key=toc_sort)
+            if "footnotes" in self.extras:
+                # The TOC already links to the heading. Keep the number without
+                # nesting a second link or duplicating the reference ID.
+                ref = re.compile(
+                    r'<sup class="footnote-ref" [^>]*><a href="#fn-[\w-]+">'
+                    + self._footnote_marker + r'-([\w-]+)</a></sup>'
+                )
+
+                def toc_footnote(match):
+                    number = self._footnote_numbers.get(match.group(1))
+                    return '<sup>%d</sup>' % number if number else ''
+
+                self._toc = [
+                    (level, header_id, ref.sub(toc_footnote, name))
+                    for level, header_id, name in self._toc
+                ]
             self._toc_html = calculate_toc_html(self._toc)
 
             # Prepend toc html to output

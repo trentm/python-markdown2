@@ -1,0 +1,10 @@
+# Start
+
+Intro[^first].
+
+<h1>Middle</h1>
+
+# *End*[^note] here
+
+[^first]: Introduction.
+[^note]: Details.
