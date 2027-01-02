@@ -669,6 +669,9 @@ class Markdown:
         else:
             metadata_split = re.split(self._meta_data_newline, text, maxsplit=1)
             metadata_content = metadata_split[0]
+            # without a fence, metadata must start on the first line of the document
+            if not self._meta_data_pattern.match(metadata_content):
+                return text
             # There is no blank line to split on when the whole document is a
             # single block (e.g. a tab-indented code block with no trailing
             # blank line), so re.split returns a single element and there is
