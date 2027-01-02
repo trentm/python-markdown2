@@ -2,6 +2,7 @@
 
 ## python-markdown2 2.5.7 (not yet released)
 
+- Fix `main(argv)` ignoring its `argv` argument and always parsing `sys.argv` instead
 - [pull #784] Speed up `_encode_amps_and_angles` by skipping its regexes for text without `&`, `<` or `>`
 - [pull #803] Keep footnote definitions inside fenced code blocks literal in safe mode.
 - [pull #738] Fix `<` in code blocks being escaped twice in safe mode (#240)

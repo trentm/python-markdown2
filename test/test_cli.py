@@ -1,10 +1,19 @@
 """Regression tests for the markdown2 command line interface."""
 
+import contextlib
+import io
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "lib"))
+try:
+    import markdown2
+finally:
+    del sys.path[0]
 
 
 class FileVarsTestCase(unittest.TestCase):
@@ -77,3 +86,38 @@ class FileVarsTestCase(unittest.TestCase):
         html = self.run_cli(text=self.source)
         self.assertIn("<h1>Heading</h1>", html)
         self.assertNotIn('id="heading"', html)
+
+
+class MainArgvTestCase(unittest.TestCase):
+    """main(argv) must parse the argv it is given, not sys.argv."""
+
+    def test_main_honours_argv_version(self):
+        stdout = io.StringIO()
+        with mock.patch.object(sys, "argv", ["markdown2"]), \
+                mock.patch.object(sys, "stdin", io.StringIO("# stdin\n")), \
+                contextlib.redirect_stdout(stdout), \
+                self.assertRaises(SystemExit) as cm:
+            markdown2.main(["markdown2", "--version"])
+        self.assertEqual(cm.exception.code, 0)
+        self.assertIn("markdown2", stdout.getvalue())
+
+    def test_main_without_argv_uses_sys_argv(self):
+        stdout = io.StringIO()
+        with mock.patch.object(sys, "argv", ["markdown2", "--version"]), \
+                mock.patch.object(sys, "stdin", io.StringIO("# stdin\n")), \
+                contextlib.redirect_stdout(stdout), \
+                self.assertRaises(SystemExit) as cm:
+            markdown2.main()
+        self.assertEqual(cm.exception.code, 0)
+        self.assertIn("markdown2", stdout.getvalue())
+
+    def test_main_honours_argv_path(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "input.md"
+            path.write_text("# From argv\n", encoding="utf-8")
+            stdout = io.StringIO()
+            with mock.patch.object(sys, "argv", ["markdown2"]), \
+                mock.patch.object(sys, "stdin", io.StringIO("# stdin\n")), \
+                contextlib.redirect_stdout(stdout):
+                markdown2.main(["markdown2", str(path)])
+        self.assertEqual(stdout.getvalue(), "<h1>From argv</h1>\n")
