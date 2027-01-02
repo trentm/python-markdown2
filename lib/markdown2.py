@@ -569,7 +569,7 @@ class Markdown:
                     '''Sort the TOC by order of appearance in text'''
                     match = re.search(
                         # header tag, any attrs, the ID, any attrs, the text, close tag
-                        r'^<(h%d).*?id=(["\'])%s\2.*>%s</\1>$' % (entry[0], entry[1], re.escape(entry[2])),
+                        r'^<(h%d).*?id=(["\']?)%s\2.*>%s</\1>$' % (entry[0], entry[1], re.escape(entry[2])),
                         text, re.M
                     )
                     return match.start() if match else 0
@@ -1796,16 +1796,21 @@ class Markdown:
         </h\1>
     ''', re.X | re.M)
 
+    _html_attr_re = re.compile(r'''
+        ([^\s=>"']+)  # \1 attr name
+        (?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?  # \2, \3 or \4 value
+    ''', re.X)
+
     def _h_tag_sub(self, match: re.Match[str]) -> str:
         '''Different to `_h_sub` in that this function handles existing HTML headers'''
         text = match.string[match.start(): match.end()]
         h_level = int(match.group(1))
-        # extract id= attr from tag, trying to account for regex "misses"
-        id_attr = (re.match(r'.*?id="(\S+)?".*', match.group(2) or '') or '')
-        if id_attr:
-            # if id attr exists, extract that
-            id_attr = id_attr.group(1) or ''
-        id_attr = id_attr.strip('\'" ')
+        # extract the id attr from the tag, however its value is quoted
+        id_attr = ''
+        for attr in self._html_attr_re.finditer(match.group(2)):
+            if attr.group(1).lower() == 'id':
+                id_attr = (attr.group(2) or attr.group(3) or attr.group(4) or '').strip()
+                break
         h_text = match.group(3)
 
         # check if header was already processed (ie: was a markdown header rather than HTML)

@@ -1,0 +1,11 @@
+# Markdown header
+
+<h1 id='single'>Single quotes</h1>
+
+<h2 id=unquoted>No quotes</h2>
+
+<h2 data-id="x1">Data attribute</h2>
+
+<h2 data-id="x2" id="real">Both</h2>
+
+<h2 title='id="x3"'>In a value</h2>
