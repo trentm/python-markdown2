@@ -3291,6 +3291,8 @@ class LinkProcessor(Extra):
                This section will be skipped by the link processor
         '''
         img_class_str = self.md._html_class_str_from_tag("img")
+        # hashed spans are restored after backslash escapes, so restore the escapes first
+        link_text = self.md._unescape_special_chars(link_text)
         result = (
             f'<img src="{self.md._protect_url(url)}"'
             f' alt="{self.md._hash_span(_xml_escape_attr(link_text))}"'
@@ -3446,13 +3448,15 @@ class LinkProcessor(Extra):
                 if self.md.safe_mode:
                     # expose span contents for escaping - fix #691, #703
                     title = self.md._unhash_html_spans(title, spans=True, code=True)
-                title = (
-                    _xml_escape_attr(title)
-                    .replace('*', self.md._escape_table['*'])
-                    .replace('_', self.md._escape_table['_'])
-                )
-                if self.md.safe_mode:
-                    title = self.md._hash_span(title)
+                    # hashed spans are restored after backslash escapes, so restore the escapes first
+                    title = self.md._unescape_special_chars(title)
+                    title = self.md._hash_span(_xml_escape_attr(title))
+                else:
+                    title = (
+                        _xml_escape_attr(title)
+                        .replace('*', self.md._escape_table['*'])
+                        .replace('_', self.md._escape_table['_'])
+                    )
                 title_str = f' title="{title}"'
             else:
                 title_str = ''
