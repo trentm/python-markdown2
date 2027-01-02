@@ -5006,8 +5006,9 @@ def main(argv=None):
     parser.add_argument("-v", "--verbose", dest="log_level",
                       action="store_const", const=logging.DEBUG,
                       help="more verbose output")
-    parser.add_argument("--encoding",
-                      help="specify encoding of text content")
+    parser.add_argument(
+        "--encoding", help="specify the input encoding for files and stdin"
+    )
     parser.add_argument("--html4tags", action="store_true", default=False,
                       help="use HTML 4 style for empty element tags")
     parser.add_argument("-s", "--safe", metavar="MODE", dest="safe_mode",
@@ -5029,7 +5030,7 @@ def main(argv=None):
                       help="run against Markdown.pl as well (for testing)")
     parser.add_argument('--output', type=str, help='output to a file instead of stdout')
     parser.set_defaults(log_level=logging.INFO, compare=False,
-                        encoding="utf-8", safe_mode=None, use_file_vars=False)
+                        safe_mode=None, use_file_vars=False)
     opts = parser.parse_args()
     paths = opts.paths
     log.setLevel(opts.log_level)
@@ -5080,11 +5081,15 @@ def main(argv=None):
                        "Markdown.pl")
     if not paths:
         paths = ['-']
+    file_encoding = opts.encoding if opts.encoding is not None else "utf-8"
     for i, path in enumerate(paths):
         if path == '-':
-            text = sys.stdin.read()
+            if opts.encoding is not None and hasattr(sys.stdin, "buffer"):
+                text = sys.stdin.buffer.read().decode(opts.encoding)
+            else:
+                text = sys.stdin.read()
         else:
-            with open(path, 'r', encoding=opts.encoding) as f:
+            with open(path, 'r', encoding=file_encoding) as f:
                 text = f.read()
         if opts.compare:
             from subprocess import PIPE, Popen

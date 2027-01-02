@@ -72,6 +72,13 @@ I think pip-based installation will enable this as well:
 $ markdown2 foo.md > foo.html
 ```
 
+Use `--encoding` to specify the input encoding for files or standard input.
+By default, files use UTF-8 and standard input uses Python's stream encoding.
+
+```shell
+$ markdown2 --encoding utf-16 < foo.md > foo.html
+```
+
 Use `--use-file-vars` on the CLI, or `use_file_vars=True` with `markdown()`,
 `markdown_path()` or `Markdown()`, to enable extras declared in Emacs-style
 file variables such as `<!-- -*- markdown-extras: header-ids -*- -->` at the top
