@@ -1749,11 +1749,26 @@ class Markdown:
     _h_re = re.compile(_h_re_base % '*', re.X | re.M)
     _h_re_tag_friendly = re.compile(_h_re_base % '+', re.X | re.M)
 
+    def _in_table(self, match: re.Match[str]) -> bool:
+        start = match.start()
+        while start > 0:
+            prev = match.string.rfind('\n', 0, start - 1) + 1
+            if '|' not in match.string[prev:start - 1]:
+                break
+            start = prev
+        line_end = match.string.find('\n', match.start()) + 1
+        for m in Tables._table_re(self.tab_width - 1).finditer(match.string, start, line_end):
+            if m.end() == line_end and len(Tables._split_row(m.group(1))) == len(Tables._split_row(m.group(2))):
+                return True
+        return False
+
     def _h_sub(self, match: re.Match[str]) -> str:
         '''Handles processing markdown headers'''
         if match.group(1) is not None and match.group(3) == "-":
             return match.group(1)
         elif match.group(1) is not None:
+            if "tables" in self.extras and "|" in match.group(2) and self._in_table(match):
+                return match.group(0)
             # Setext header
             n = {"=": 1, "-": 2}[match.group(3)[0]]
             header_group = match.group(2)
@@ -4334,12 +4349,9 @@ class Tables(Extra):
     name = 'tables'
     order = (), (Stage.LISTS,)
 
-    def run(self, text: str):
-        """Copying PHP-Markdown and GFM table syntax. Some regex borrowed from
-        https://github.com/michelf/php-markdown/blob/lib/Michelf/Markdown.php#L2538
-        """
-        less_than_tab = self.md.tab_width - 1
-        table_re = re.compile(r'''
+    @staticmethod
+    def _table_re(less_than_tab: int) -> re.Pattern[str]:
+        return re.compile(r'''
                 (?:(?<=\n)|\A\n?)             # leading blank line
 
                 ^[ ]{0,%d}                      # allowed whitespace
@@ -4361,7 +4373,12 @@ class Tables(Extra):
                     )*
                 )
             ''' % (less_than_tab, less_than_tab, less_than_tab), re.M | re.X)
-        return table_re.sub(self.sub, text)
+
+    def run(self, text: str):
+        """Copying PHP-Markdown and GFM table syntax. Some regex borrowed from
+        https://github.com/michelf/php-markdown/blob/lib/Michelf/Markdown.php#L2538
+        """
+        return self._table_re(self.md.tab_width - 1).sub(self.sub, text)
 
     @staticmethod
     def _split_row(row: str) -> list[str]:
