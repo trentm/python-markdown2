@@ -66,6 +66,21 @@ def issue_metadata_list_redos():
     return "---\nitems:\n  - " + " " * 32000 + "\n---\n\n# hello\n"
 
 
+def issue_750_unclosed_links():
+    # https://github.com/trentm/python-markdown2/issues/750
+    return "[a](" * 10000
+
+
+def issue_750_unclosed_angle_links():
+    # https://github.com/trentm/python-markdown2/issues/750
+    return "[a](<" * 10000
+
+
+def issue_750_interleaved_links():
+    # https://github.com/trentm/python-markdown2/issues/750
+    return ("[a](" + "[x](y) ") * 5000
+
+
 # whack everything in a dict for easy lookup later on
 CASES = {
     fn.__name__: (fn, extras)
@@ -82,6 +97,9 @@ CASES = {
         (issue_707_spaced_attrs, None),
         (issue_metadata_redos, ['metadata']),
         (issue_metadata_list_redos, ['metadata']),
+        (issue_750_unclosed_links, None),
+        (issue_750_unclosed_angle_links, None),
+        (issue_750_interleaved_links, None),
     ]
 }
 
