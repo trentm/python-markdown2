@@ -66,6 +66,11 @@ def issue_metadata_list_redos():
     return "---\nitems:\n  - " + " " * 32000 + "\n---\n\n# hello\n"
 
 
+def issue785():
+    # https://github.com/trentm/python-markdown2/issues/785
+    return "`" * 100_000
+
+
 # whack everything in a dict for easy lookup later on
 CASES = {
     fn.__name__: (fn, extras)
@@ -82,6 +87,7 @@ CASES = {
         (issue_707_spaced_attrs, None),
         (issue_metadata_redos, ['metadata']),
         (issue_metadata_list_redos, ['metadata']),
+        (issue785, None),
     ]
 }
 

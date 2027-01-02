@@ -1479,7 +1479,7 @@ class Markdown:
         code_hashes = {}
         lt_hash = _hash_text('&lt;')
         self._code_table['&lt;'] = lt_hash
-        text = self._code_span_re.sub(
+        text = self._sub_code_spans(
             lambda m: self._hash_span(m.group(0).replace('<', lt_hash), code_hashes),
             text
         )
@@ -2136,6 +2136,34 @@ class Markdown:
             (?!`)
         ''', re.X)
 
+    @classmethod
+    def _find_code_spans(cls, text: str) -> Iterator[re.Match[str]]:
+        """Same matches as `_code_span_re.finditer(text)`, without trying the
+        regex where no closing run of the same length follows. Trying it at
+        every backtick of a long run takes quadratic time (#785).
+        """
+        runs = [m.span() for m in re.finditer('`+', text)]
+        last_start = {end - start: start for start, end in runs}
+        pos = 0
+        for start, end in runs:
+            for i in range(max(start, pos), end):
+                if last_start.get(end - i, -1) <= end:
+                    continue
+                match = cls._code_span_re.match(text, i)
+                if match:
+                    yield match
+                    pos = match.end()
+                    break
+
+    @classmethod
+    def _sub_code_spans(cls, repl: Callable[[re.Match[str]], str], text: str) -> str:
+        pieces, pos = [], 0
+        for match in cls._find_code_spans(text):
+            pieces += [text[pos:match.start()], repl(match)]
+            pos = match.end()
+        pieces.append(text[pos:])
+        return ''.join(pieces)
+
     def _code_span_sub(self, match: re.Match[str]) -> str:
         c = match.group(2).strip(" \t")
         c = self._encode_code(c)
@@ -2165,7 +2193,7 @@ class Markdown:
         #       Turns to:
         #
         #         ... type <code>`bar`</code> ...
-        return self._code_span_re.sub(self._code_span_sub, text)
+        return self._sub_code_spans(self._code_span_sub, text)
 
     def _encode_code(self, text: str) -> str:
         """Encode/escape certain characters inside Markdown code runs.
@@ -4369,7 +4397,7 @@ class Tables(Extra):
         # An escaped final pipe belongs to the last cell, not the table border.
         if not row.endswith(r'\|'):
             row = row.removesuffix('|')
-        code_spans = list(Markdown._code_span_re.finditer(row))
+        code_spans = list(Markdown._find_code_spans(row))
         code_starts = {m.start(2) for m in code_spans}
         code_ends = {m.end() for m in code_spans}
         cells, start = [], 0
